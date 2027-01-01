@@ -19,6 +19,11 @@ void main() {
   });
 
   testWidgets('GariGo navigation opens the trip posting screen', (tester) async {
+    await tester.view.setPhysicalSize(const Size(1080, 2400));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const GariGoApp());
     await tester.pumpAndSettle();
 
@@ -30,6 +35,11 @@ void main() {
   });
 
   testWidgets('Location and driver verification controls are visible', (tester) async {
+    await tester.view.setPhysicalSize(const Size(1080, 2400));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const GariGoApp());
     await tester.pumpAndSettle();
 

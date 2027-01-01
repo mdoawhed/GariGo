@@ -40,6 +40,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   final tripPhone = TextEditingController();
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
+  bool driverMode = false;
   final List<Trip> trips = [
     Trip(from: 'ময়মনসিংহ', to: 'ঢাকা', date: 'আজ', vehicle: 'প্রাইভেট কার', phone: '01XXXXXXXXX', driver: 'রহিম'),
     Trip(from: 'ঢাকা', to: 'ময়মনসিংহ', date: 'আগামীকাল', vehicle: 'মাইক্রোবাস', phone: '01XXXXXXXXX', driver: 'করিম'),
@@ -89,7 +90,22 @@ class _GariGoHomeState extends State<GariGoHome> {
   Widget build(BuildContext context) {
     final titles = ['গাড়ি খুঁজুন', 'ফেরত গাড়ি', 'ড্রাইভার', 'পোস্ট', 'প্রোফাইল'];
     return Scaffold(
-      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('GariGo • ${titles[tab]}', style: const TextStyle(fontWeight: FontWeight.bold)), const Text('গাড়ি খুঁজুন, যাত্রা সহজ করুন।', style: TextStyle(fontSize: 11))])),
+      appBar: AppBar(
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('GariGo • ${titles[tab]}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(driverMode ? 'চালক মোড' : 'যাত্রী মোড', style: const TextStyle(fontSize: 11)),
+        ]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton.icon(
+              onPressed: () => setState(() { driverMode = !driverMode; tab = driverMode ? 3 : 0; }),
+              icon: Icon(driverMode ? Icons.person_search : Icons.drive_eta, size: 18),
+              label: Text(driverMode ? 'যাত্রী' : 'চালক'),
+            ),
+          ),
+        ],
+      ),
       body: IndexedStack(index: tab, children: [searchPage(), returnPage(), driverPage(), postPage(), profilePage()]),
       bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v), destinations: const [
         NavigationDestination(icon: Icon(Icons.search), label: 'খুঁজুন'),
@@ -103,6 +119,7 @@ class _GariGoHomeState extends State<GariGoHome> {
 
   Widget searchPage() => ListView(padding: const EdgeInsets.all(16), children: [
     Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(20)), child: const Text('আপনার যাত্রা শুরু হোক সহজে\nবিশ্বস্ত গাড়ি ও ড্রাইভার খুঁজুন এক জায়গায়।', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
+    if (driverMode) Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.drive_eta, color: green), title: const Text('চালক মোড চালু আছে'), subtitle: const Text('নিজের গাড়ির ট্রিপ পোস্ট করুন অথবা ড্রাইভার প্রোফাইল দেখুন।'), trailing: TextButton(onPressed: () => setState(() => tab = 3), child: const Text('পোস্ট করুন')))),
     const SizedBox(height: 18), const Text('কোথায় যেতে চান?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
     const SizedBox(height: 10), TextField(controller: from, decoration: const InputDecoration(labelText: 'কোথা থেকে', prefixIcon: Icon(Icons.my_location), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: to, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
@@ -161,7 +178,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 18), TextField(decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
     const SizedBox(height: 12), FilledButton(onPressed: () => message('প্রোফাইল সংরক্ষণ করতে লগইন ও সার্ভার সংযোগ প্রয়োজন।'), child: const Text('প্রোফাইল সংরক্ষণ')),
-    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.1')),
+    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.2')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

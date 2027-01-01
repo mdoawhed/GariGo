@@ -48,6 +48,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool driverMode = false;
+  final List<Map<String, String>> bookingRequests = [];
   final List<Trip> trips = [
     Trip(from: 'ময়মনসিংহ', to: 'ঢাকা', date: 'আজ', vehicle: 'প্রাইভেট কার', phone: '01XXXXXXXXX', driver: 'রহিম'),
     Trip(from: 'ঢাকা', to: 'ময়মনসিংহ', date: 'আগামীকাল', vehicle: 'মাইক্রোবাস', phone: '01XXXXXXXXX', driver: 'করিম'),
@@ -63,6 +64,13 @@ class _GariGoHomeState extends State<GariGoHome> {
   Future<void> _loadSavedData() async {
     final prefs = await SharedPreferences.getInstance();
     final savedTrips = prefs.getString('garigo_trips');
+    final savedBookings = prefs.getString('garigo_bookings');
+    if (savedBookings != null) {
+      try {
+        final decodedBookings = jsonDecode(savedBookings) as List;
+        bookingRequests.addAll(decodedBookings.map((e) => Map<String, String>.from(e)));
+      } catch (_) {}
+    }
     if (savedTrips != null) {
       try {
         final decoded = jsonDecode(savedTrips) as List;
@@ -77,7 +85,13 @@ class _GariGoHomeState extends State<GariGoHome> {
     setState(() {
       name.text = prefs.getString('garigo_name') ?? '';
       phone.text = prefs.getString('garigo_phone') ?? '';
+      driverMode = prefs.getBool('garigo_driver_mode') ?? false;
     });
+  }
+
+  Future<void> _saveBookings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('garigo_bookings', jsonEncode(bookingRequests));
   }
 
   Future<void> _saveTrips() async {
@@ -109,7 +123,15 @@ class _GariGoHomeState extends State<GariGoHome> {
       ],
     ));
     if (ok == true && mounted) {
-      message('ডেমো: বুকিং অনুরোধ দেখানো হয়েছে। বাস্তব চালকের কাছে পাঠানো হয়নি।');
+      setState(() {
+        bookingRequests.insert(0, {
+          'from': trip.from, 'to': trip.to, 'date': trip.date,
+          'vehicle': trip.vehicle, 'driver': trip.driver,
+          'phone': trip.phone, 'status': 'অপেক্ষমাণ (এই ফোনে সংরক্ষিত)',
+        });
+      });
+      await _saveBookings();
+      message('বুকিং অনুরোধ এই ফোনে সংরক্ষণ হয়েছে; চালকের কাছে অনলাইনে যায়নি।');
     }
   }
 
@@ -139,7 +161,7 @@ class _GariGoHomeState extends State<GariGoHome> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton.icon(
-              onPressed: () => setState(() { driverMode = !driverMode; tab = driverMode ? 3 : 0; }),
+              onPressed: () async { setState(() { driverMode = !driverMode; tab = driverMode ? 3 : 0; }); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('garigo_driver_mode', driverMode); },
               icon: Icon(driverMode ? Icons.person_search : Icons.drive_eta, size: 18),
               label: Text(driverMode ? 'যাত্রী' : 'চালক'),
             ),
@@ -218,7 +240,13 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 18), TextField(controller: name, decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
     const SizedBox(height: 12), FilledButton(onPressed: () async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('garigo_name', name.text.trim()); await prefs.setString('garigo_phone', phone.text.trim()); if (mounted) message('প্রোফাইলের তথ্য এই ফোনে সংরক্ষণ হয়েছে।'); }, child: const Text('প্রোফাইল সংরক্ষণ')),
-    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.3')),
+    const SizedBox(height: 18),
+    Card(child: Column(children: [
+      ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ'), trailing: CircleAvatar(radius: 14, child: Text('${bookingRequests.length}'))),
+      if (bookingRequests.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('এখনো কোনো বুকিং অনুরোধ নেই।')),
+      ...bookingRequests.take(10).map((b) => ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from']} → ${b['to']}'), subtitle: Text('${b['vehicle']} • ${b['date']}\\n${b['status']}'))),
+    ])),
+    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.4')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

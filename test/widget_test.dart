@@ -18,12 +18,14 @@ void main() {
   }
 
   testWidgets('GariGo opens the passenger home screen', (tester) async {
+    useLargeTestViewport(tester);
     await tester.pumpWidget(const GariGoApp());
     await tester.pumpAndSettle();
 
     expect(find.text('GariGo • গাড়ি খুঁজুন'), findsOneWidget);
     expect(find.text('কোথায় যেতে চান?'), findsOneWidget);
-    expect(find.text('গাড়ি খুঁজুন'), findsOneWidget);
+    expect(find.text('কোথা থেকে'), findsOneWidget);
+    expect(find.text('কোথায় যাবেন'), findsOneWidget);
   });
 
   testWidgets('GariGo navigation opens the trip posting screen', (tester) async {

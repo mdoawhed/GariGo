@@ -39,6 +39,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   final tripDate = TextEditingController();
   final tripPhone = TextEditingController();
   String vehicleType = 'সব গাড়ি';
+  bool searchApplied = false;
   final List<Trip> trips = [
     Trip(from: 'ময়মনসিংহ', to: 'ঢাকা', date: 'আজ', vehicle: 'প্রাইভেট কার', phone: '01XXXXXXXXX', driver: 'রহিম'),
     Trip(from: 'ঢাকা', to: 'ময়মনসিংহ', date: 'আগামীকাল', vehicle: 'মাইক্রোবাস', phone: '01XXXXXXXXX', driver: 'করিম'),
@@ -56,6 +57,20 @@ class _GariGoHomeState extends State<GariGoHome> {
     final now = DateTime.now();
     final picked = await showDatePicker(context: context, initialDate: now, firstDate: now, lastDate: now.add(const Duration(days: 365)), helpText: 'যাত্রার তারিখ নির্বাচন করুন');
     if (picked != null) controller.text = '${picked.day}/${picked.month}/${picked.year}';
+  }
+
+  Future<void> requestBooking(Trip trip) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('বুকিংয়ের অনুরোধ'),
+      content: Text('রুট: ${trip.from} → ${trip.to}\\nগাড়ি: ${trip.vehicle}\\n\\nএটি ডেমো অনুরোধ। বাস্তব বুকিং এখনো চালু হয়নি।'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ফিরে যান')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('অনুরোধ দিন')),
+      ],
+    ));
+    if (ok == true && mounted) {
+      message('ডেমো: বুকিং অনুরোধ দেখানো হয়েছে। বাস্তব চালকের কাছে পাঠানো হয়নি।');
+    }
   }
 
   void postTrip() {
@@ -93,18 +108,26 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), TextField(controller: to, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: date, readOnly: true, onTap: () => pickDate(date), decoration: const InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
     const SizedBox(height: 10), DropdownButtonFormField<String>(value: vehicleType, decoration: const InputDecoration(labelText: 'গাড়ির ধরন', border: OutlineInputBorder()), items: ['সব গাড়ি', 'প্রাইভেট কার', 'মাইক্রোবাস', 'হাইএস', 'পিকআপ', 'ট্রাক'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => vehicleType = v ?? 'সব গাড়ি')),
-    const SizedBox(height: 12), FilledButton.icon(onPressed: () => setState(() => tab = 1), icon: const Icon(Icons.search), label: const Text('গাড়ি খুঁজুন')),
+    const SizedBox(height: 12), FilledButton.icon(onPressed: () => setState(() { searchApplied = true; tab = 1; }), icon: const Icon(Icons.search), label: const Text('গাড়ি খুঁজুন')),
     const SizedBox(height: 8), const Text('নিচের তালিকাটি নমুনা তথ্য; এখনো বাস্তব বুকিং বা অনলাইন গাড়ির ডেটা যুক্ত হয়নি।', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
 
   Widget returnPage() {
-    final matches = trips.where((t) => (from.text.isEmpty || t.from.contains(from.text) || t.to.contains(to.text) || t.from.contains(to.text) || t.to.contains(from.text)) && (vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType)).toList();
+    final qFrom = from.text.trim().toLowerCase();
+    final qTo = to.text.trim().toLowerCase();
+    final qDate = date.text.trim();
+    final matches = trips.where((t) {
+      final routeOk = !searchApplied || ((qFrom.isEmpty || t.from.toLowerCase().contains(qFrom)) && (qTo.isEmpty || t.to.toLowerCase().contains(qTo)));
+      final dateOk = !searchApplied || qDate.isEmpty || t.date == qDate;
+      final typeOk = vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType;
+      return routeOk && dateOk && typeOk;
+    }).toList();
     return ListView(padding: const EdgeInsets.all(16), children: [
       const Text('খালি ফেরত আসা গাড়ি', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
       const Text('ফেরার পথে থাকা গাড়ির পোস্ট দেখুন।'),
       const SizedBox(height: 12),
       if (matches.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('এই অনুসন্ধানে কোনো নমুনা পোস্ট নেই।')),
-      ...matches.map((t) => Card(child: ListTile(leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)), title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\nযোগাযোগ: ${t.phone}'), isThreeLine: true, trailing: IconButton(icon: const Icon(Icons.call, color: green), onPressed: () => message('ডেমো নম্বর: ${t.phone}'))))),
+      ...matches.map((t) => Card(child: ListTile(leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)), title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\nযোগাযোগ: ${t.phone}'), isThreeLine: true, trailing: IconButton(icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t))))),
       const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.add), label: const Text('নিজের গাড়ির পোস্ট দিন')),
       const Text('দ্রষ্টব্য: এগুলো পরীক্ষার জন্য নমুনা/এই ডিভাইসে যোগ করা পোস্ট; অন্য ব্যবহারকারীর সঙ্গে এখনো শেয়ার হয় না।', style: TextStyle(fontSize: 12, color: Colors.black54)),
     ]);

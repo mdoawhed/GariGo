@@ -24,6 +24,8 @@ jobs:
         run: flutter create --platforms=android --org com.garigo .
       - name: Install packages
         run: flutter pub get
+      - name: Run Flutter widget tests
+        run: flutter test
       - name: Build release APK
         run: flutter build apk --release
       - name: Upload APK artifact

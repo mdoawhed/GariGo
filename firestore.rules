@@ -38,6 +38,25 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /driver_verifications/{uid} {
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow read: if isOwner(uid) || isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /payment_intents/{paymentId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'initiated';
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      // Only trusted server/admin may confirm or change payment state.
+      allow update, delete: if isAdmin();
+    }
+
     match /complaints/{complaintId} {
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid;

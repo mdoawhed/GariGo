@@ -28,4 +28,15 @@ void main() {
     expect(find.text('গাড়ির ট্রিপ পোস্ট করুন'), findsOneWidget);
     expect(find.text('পোস্ট প্রকাশ করুন'), findsOneWidget);
   });
+
+  testWidgets('Location and driver verification controls are visible', (tester) async {
+    await tester.pumpWidget(const GariGoApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('আমার বর্তমান লোকেশন নিন'), findsOneWidget);
+
+    await tester.tap(find.text('ড্রাইভার').last);
+    await tester.pumpAndSettle();
+    expect(find.text('চালক যাচাই'), findsOneWidget);
+  });
 }

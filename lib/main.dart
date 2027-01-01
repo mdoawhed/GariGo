@@ -146,7 +146,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   Future<void> requestBooking(Trip trip) async {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('বুকিংয়ের অনুরোধ'),
-      content: Text('রুট: ${trip.from} → ${trip.to}\\nগাড়ি: ${trip.vehicle}\\n\\nএটি ডেমো অনুরোধ। বাস্তব বুকিং এখনো চালু হয়নি।'),
+      content: Text('রুট: ${trip.from} → ${trip.to}\nগাড়ি: ${trip.vehicle}\n\nএটি ডেমো অনুরোধ। বাস্তব বুকিং এখনো চালু হয়নি।'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ফিরে যান')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('অনুরোধ দিন')),
@@ -168,6 +168,9 @@ class _GariGoHomeState extends State<GariGoHome> {
   void postTrip() {
     if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || tripPhone.text.trim().isEmpty) {
       message('কোথা থেকে, কোথায় এবং মোবাইল নম্বর লিখুন।'); return;
+    }
+    if (!_validBangladeshPhone(tripPhone.text)) {
+      message('সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।'); return;
     }
     setState(() {
       trips.insert(0, Trip(from: tripFrom.text.trim(), to: tripTo.text.trim(), date: tripDate.text.isEmpty ? 'তারিখ দেওয়া হয়নি' : tripDate.text, vehicle: vehicle.text.isEmpty ? 'গাড়ি উল্লেখ নেই' : vehicle.text, phone: tripPhone.text.trim(), driver: 'আপনার পোস্ট'));
@@ -262,7 +265,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), TextField(controller: vehicle, decoration: const InputDecoration(labelText: 'গাড়ির ধরন (যেমন: হাইএস)', border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: tripPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', border: OutlineInputBorder())),
     const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
-    const SizedBox(height: 8), const Text('এখন পোস্টটি শুধু এই অ্যাপের চলতি সেশনে দেখা যাবে; অনলাইনে প্রকাশের জন্য সার্ভার সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    const SizedBox(height: 8), const Text('পোস্টটি এই ফোনে সংরক্ষণ হবে; অনলাইনে প্রকাশের জন্য সার্ভার সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 
   Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
@@ -277,7 +280,7 @@ class _GariGoHomeState extends State<GariGoHome> {
       if (bookingRequests.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('এখনো কোনো বুকিং অনুরোধ নেই।')),
       ...bookingRequests.take(10).map((b) => ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from']} → ${b['to']}'), subtitle: Text('${b['vehicle']} • ${b['date']}\\n${b['status']}'))),
     ])),
-    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.4')),
+    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.6')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

@@ -3,87 +3,142 @@ import 'package:flutter/material.dart';
 void main() => runApp(const GariGoApp());
 
 const green = Color(0xFF16834A);
+const pale = Color(0xFFF3F8F3);
 
 class GariGoApp extends StatelessWidget {
   const GariGoApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'GariGo',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: green), useMaterial3: true),
-    home: const HomePage(),
+    title: 'GariGo', debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: green), scaffoldBackgroundColor: pale, useMaterial3: true, appBarTheme: const AppBarTheme(backgroundColor: pale)),
+    home: const GariGoHome(),
   );
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-  @override
-  State<HomePage> createState() => _HomePageState();
+class Trip {
+  final String from, to, date, vehicle, phone, driver;
+  Trip({required this.from, required this.to, required this.date, required this.vehicle, required this.phone, required this.driver});
 }
 
-class _HomePageState extends State<HomePage> {
-  int selected = 0;
-  final pages = const [SearchTab(), InfoTab(title: 'ফেরত যাত্রার গাড়ি', icon: Icons.swap_horiz, description: 'খালি ফেরত আসা গাড়ির পোস্ট এখানে দেখা যাবে।'), InfoTab(title: 'ড্রাইভার কর্নার', icon: Icons.badge_outlined, description: 'ড্রাইভারদের তালিকা এখানে দেখা যাবে।'), TripTab(), InfoTab(title: 'আমার প্রোফাইল', icon: Icons.person_outline, description: 'প্রোফাইল ও অ্যাকাউন্ট সুবিধা শিগগিরই আসছে।')];
-  final labels = ['GariGo', 'ফেরত গাড়ি', 'ড্রাইভার', 'পোস্ট', 'প্রোফাইল'];
+class GariGoHome extends StatefulWidget {
+  const GariGoHome({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(labels[selected], style: const TextStyle(fontWeight: FontWeight.bold)), const Text('গাড়ি খুঁজুন, যাত্রা সহজ করুন।', style: TextStyle(fontSize: 11))])),
-    body: pages[selected],
-    bottomNavigationBar: NavigationBar(selectedIndex: selected, onDestinationSelected: (i) => setState(() => selected = i), destinations: const [
-      NavigationDestination(icon: Icon(Icons.search), label: 'খুঁজুন'),
-      NavigationDestination(icon: Icon(Icons.swap_horiz), label: 'ফেরত গাড়ি'),
-      NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'ড্রাইভার'),
-      NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'পোস্ট'),
-      NavigationDestination(icon: Icon(Icons.person_outline), label: 'প্রোফাইল'),
-    ]),
-  );
+  State<GariGoHome> createState() => _GariGoHomeState();
 }
 
-class SearchTab extends StatelessWidget {
-  const SearchTab({super.key});
+class _GariGoHomeState extends State<GariGoHome> {
+  int tab = 0;
+  final from = TextEditingController(text: 'ময়মনসিংহ');
+  final to = TextEditingController(text: 'ঢাকা');
+  final date = TextEditingController();
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final vehicle = TextEditingController();
+  final tripFrom = TextEditingController();
+  final tripTo = TextEditingController();
+  final tripDate = TextEditingController();
+  final tripPhone = TextEditingController();
+  String vehicleType = 'সব গাড়ি';
+  final List<Trip> trips = [
+    Trip(from: 'ময়মনসিংহ', to: 'ঢাকা', date: 'আজ', vehicle: 'প্রাইভেট কার', phone: '01XXXXXXXXX', driver: 'রহিম'),
+    Trip(from: 'ঢাকা', to: 'ময়মনসিংহ', date: 'আগামীকাল', vehicle: 'মাইক্রোবাস', phone: '01XXXXXXXXX', driver: 'করিম'),
+    Trip(from: 'গফরগাঁও', to: 'ঢাকা', date: 'আজ', vehicle: 'হাইএস', phone: '01XXXXXXXXX', driver: 'জামাল'),
+  ];
+  final List<String> drivers = ['মোঃ রহিম উদ্দিন', 'মোঃ করিম মিয়া', 'মোঃ জামাল হোসেন'];
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+  void dispose() {
+    from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); vehicle.dispose();
+    tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripPhone.dispose(); super.dispose();
+  }
+
+  void message(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  Future<void> pickDate(TextEditingController controller) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(context: context, initialDate: now, firstDate: now, lastDate: now.add(const Duration(days: 365)), helpText: 'যাত্রার তারিখ নির্বাচন করুন');
+    if (picked != null) controller.text = '${picked.day}/${picked.month}/${picked.year}';
+  }
+
+  void postTrip() {
+    if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || tripPhone.text.trim().isEmpty) {
+      message('কোথা থেকে, কোথায় এবং মোবাইল নম্বর লিখুন।'); return;
+    }
+    setState(() {
+      trips.insert(0, Trip(from: tripFrom.text.trim(), to: tripTo.text.trim(), date: tripDate.text.isEmpty ? 'তারিখ দেওয়া হয়নি' : tripDate.text, vehicle: vehicle.text.isEmpty ? 'গাড়ি উল্লেখ নেই' : vehicle.text, phone: tripPhone.text.trim(), driver: name.text.isEmpty ? 'নতুন চালক' : name.text.trim()));
+      tab = 1;
+      tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear();
+    });
+    message('আপনার ট্রিপটি এই ফোনের ডেমো তালিকায় যোগ হয়েছে।');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titles = ['গাড়ি খুঁজুন', 'ফেরত গাড়ি', 'ড্রাইভার', 'পোস্ট', 'প্রোফাইল'];
+    return Scaffold(
+      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('GariGo • ${titles[tab]}', style: const TextStyle(fontWeight: FontWeight.bold)), const Text('গাড়ি খুঁজুন, যাত্রা সহজ করুন।', style: TextStyle(fontSize: 11))])),
+      body: IndexedStack(index: tab, children: [searchPage(), returnPage(), driverPage(), postPage(), profilePage()]),
+      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v), destinations: const [
+        NavigationDestination(icon: Icon(Icons.search), label: 'খুঁজুন'),
+        NavigationDestination(icon: Icon(Icons.swap_horiz), label: 'ফেরত গাড়ি'),
+        NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'ড্রাইভার'),
+        NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'পোস্ট'),
+        NavigationDestination(icon: Icon(Icons.person_outline), label: 'প্রোফাইল'),
+      ]),
+    );
+  }
+
+  Widget searchPage() => ListView(padding: const EdgeInsets.all(16), children: [
     Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(20)), child: const Text('আপনার যাত্রা শুরু হোক সহজে\nবিশ্বস্ত গাড়ি ও ড্রাইভার খুঁজুন এক জায়গায়।', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),
-    const SizedBox(height: 20),
-    const Text('কোথায় যেতে চান?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-    const SizedBox(height: 10),
-    const TextField(decoration: InputDecoration(labelText: 'কোথা থেকে', prefixIcon: Icon(Icons.my_location), border: OutlineInputBorder())),
-    const SizedBox(height: 10),
-    const TextField(decoration: InputDecoration(labelText: 'কোথায় যাবেন', prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
-    const SizedBox(height: 10),
-    const TextField(decoration: InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
-    const SizedBox(height: 14),
-    FilledButton.icon(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('অনলাইন গাড়ি খোঁজার সেবা এখনো চালু হয়নি।'))), icon: const Icon(Icons.search), label: const Text('গাড়ি খুঁজুন')),
+    const SizedBox(height: 18), const Text('কোথায় যেতে চান?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 10), TextField(controller: from, decoration: const InputDecoration(labelText: 'কোথা থেকে', prefixIcon: Icon(Icons.my_location), border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: to, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', prefixIcon: Icon(Icons.location_on_outlined), border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: date, readOnly: true, onTap: () => pickDate(date), decoration: const InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
+    const SizedBox(height: 10), DropdownButtonFormField<String>(value: vehicleType, decoration: const InputDecoration(labelText: 'গাড়ির ধরন', border: OutlineInputBorder()), items: ['সব গাড়ি', 'প্রাইভেট কার', 'মাইক্রোবাস', 'হাইএস', 'পিকআপ', 'ট্রাক'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => vehicleType = v ?? 'সব গাড়ি')),
+    const SizedBox(height: 12), FilledButton.icon(onPressed: () => setState(() => tab = 1), icon: const Icon(Icons.search), label: const Text('গাড়ি খুঁজুন')),
+    const SizedBox(height: 8), const Text('নিচের তালিকাটি নমুনা তথ্য; এখনো বাস্তব বুকিং বা অনলাইন গাড়ির ডেটা যুক্ত হয়নি।', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
-}
 
-class InfoTab extends StatelessWidget {
-  final String title, description;
-  final IconData icon;
-  const InfoTab({super.key, required this.title, required this.description, required this.icon});
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 64, color: green), const SizedBox(height: 14), Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 8), Text(description, textAlign: TextAlign.center)])));
-}
+  Widget returnPage() {
+    final matches = trips.where((t) => (from.text.isEmpty || t.from.contains(from.text) || t.to.contains(to.text) || t.from.contains(to.text) || t.to.contains(from.text)) && (vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType)).toList();
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('খালি ফেরত আসা গাড়ি', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+      const Text('ফেরার পথে থাকা গাড়ির পোস্ট দেখুন।'),
+      const SizedBox(height: 12),
+      if (matches.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('এই অনুসন্ধানে কোনো নমুনা পোস্ট নেই।')),
+      ...matches.map((t) => Card(child: ListTile(leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)), title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\nযোগাযোগ: ${t.phone}'), isThreeLine: true, trailing: IconButton(icon: const Icon(Icons.call, color: green), onPressed: () => message('ডেমো নম্বর: ${t.phone}'))))),
+      const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.add), label: const Text('নিজের গাড়ির পোস্ট দিন')),
+      const Text('দ্রষ্টব্য: এগুলো পরীক্ষার জন্য নমুনা/এই ডিভাইসে যোগ করা পোস্ট; অন্য ব্যবহারকারীর সঙ্গে এখনো শেয়ার হয় না।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    ]);
+  }
 
-class TripTab extends StatefulWidget {
-  const TripTab({super.key});
-  @override
-  State<TripTab> createState() => _TripTabState();
-}
-class _TripTabState extends State<TripTab> {
-  final from = TextEditingController(), to = TextEditingController(), phone = TextEditingController();
-  @override
-  void dispose() { from.dispose(); to.dispose(); phone.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('যাত্রার তথ্য দিন', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+  Widget driverPage() => ListView(padding: const EdgeInsets.all(16), children: [
+    const Text('ড্রাইভার খুঁজুন', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+    const Text('ডেমো ড্রাইভার তালিকা ও নমুনা রেটিং'),
     const SizedBox(height: 12),
-    TextField(controller: from, decoration: const InputDecoration(labelText: 'কোথা থেকে', border: OutlineInputBorder())),
-    const SizedBox(height: 10),
-    TextField(controller: to, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', border: OutlineInputBorder())),
-    const SizedBox(height: 10),
-    TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', border: OutlineInputBorder())),
+    ...List.generate(drivers.length, (i) => Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.person)), title: Text(drivers[i]), subtitle: Text('পেশাদার চালক • ★ ${i == 0 ? '4.8' : i == 1 ? '4.6' : '4.5'} • নমুনা প্রোফাইল'), trailing: IconButton(icon: const Icon(Icons.call, color: green), onPressed: () => message('ডেমো অ্যাপে বাস্তব ফোন নম্বর যুক্ত নেই।'))))),
+    const Text('বাস্তব যাচাইকৃত ড্রাইভার ও যোগাযোগের তথ্য যুক্ত করার কাজ বাকি।', style: TextStyle(color: Colors.black54, fontSize: 12)),
+  ]);
+
+  Widget postPage() => ListView(padding: const EdgeInsets.all(16), children: [
+    const Text('গাড়ির ট্রিপ পোস্ট করুন', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+    const Text('ফেরার পথে গাড়ি খালি থাকলে যাত্রার তথ্য দিন।'),
     const SizedBox(height: 14),
-    FilledButton(onPressed: () { final msg = from.text.isEmpty || to.text.isEmpty || phone.text.isEmpty ? 'সব তথ্য পূরণ করুন।' : 'ডেমো ফর্ম: অনলাইন পোস্টিং এখনো চালু হয়নি।'; ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg))); }, child: const Text('তথ্য জমা দিন')),
+    TextField(controller: name, decoration: const InputDecoration(labelText: 'আপনার নাম (ঐচ্ছিক)', border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: tripFrom, decoration: const InputDecoration(labelText: 'কোথা থেকে', border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: tripTo, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: tripDate, readOnly: true, onTap: () => pickDate(tripDate), decoration: const InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: vehicle, decoration: const InputDecoration(labelText: 'গাড়ির ধরন (যেমন: হাইএস)', border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: tripPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', border: OutlineInputBorder())),
+    const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
+    const SizedBox(height: 8), const Text('এখন পোস্টটি শুধু এই অ্যাপের চলতি সেশনে দেখা যাবে; অনলাইনে প্রকাশের জন্য সার্ভার সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+  ]);
+
+  Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
+    const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 48)),
+    const SizedBox(height: 12), const Center(child: Text('GariGo ব্যবহারকারী', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+    const SizedBox(height: 18), TextField(decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
+    const SizedBox(height: 12), FilledButton(onPressed: () => message('প্রোফাইল সংরক্ষণ করতে লগইন ও সার্ভার সংযোগ প্রয়োজন।'), child: const Text('প্রোফাইল সংরক্ষণ')),
+    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.1')),
+    const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

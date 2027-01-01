@@ -1,6 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() => runApp(const GariGoApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const GariGoApp());
+}
 
 const green = Color(0xFF16834A);
 const pale = Color(0xFFF3F8F3);
@@ -18,6 +23,8 @@ class GariGoApp extends StatelessWidget {
 class Trip {
   final String from, to, date, vehicle, phone, driver;
   Trip({required this.from, required this.to, required this.date, required this.vehicle, required this.phone, required this.driver});
+  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'date': date, 'vehicle': vehicle, 'phone': phone, 'driver': driver};
+  factory Trip.fromJson(Map<String, dynamic> json) => Trip(from: json['from'] ?? '', to: json['to'] ?? '', date: json['date'] ?? '', vehicle: json['vehicle'] ?? '', phone: json['phone'] ?? '', driver: json['driver'] ?? '');
 }
 
 class GariGoHome extends StatefulWidget {
@@ -47,6 +54,38 @@ class _GariGoHomeState extends State<GariGoHome> {
     Trip(from: 'গফরগাঁও', to: 'ঢাকা', date: 'আজ', vehicle: 'হাইএস', phone: '01XXXXXXXXX', driver: 'জামাল'),
   ];
   final List<String> drivers = ['মোঃ রহিম উদ্দিন', 'মোঃ করিম মিয়া', 'মোঃ জামাল হোসেন'];
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedData();
+  }
+
+  Future<void> _loadSavedData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedTrips = prefs.getString('garigo_trips');
+    if (savedTrips != null) {
+      try {
+        final decoded = jsonDecode(savedTrips) as List;
+        if (!mounted) return;
+        setState(() {
+          trips.removeWhere((t) => t.driver == 'আপনার পোস্ট');
+          trips.addAll(decoded.map((e) => Trip.fromJson(Map<String, dynamic>.from(e))));
+        });
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      name.text = prefs.getString('garigo_name') ?? '';
+      phone.text = prefs.getString('garigo_phone') ?? '';
+    });
+  }
+
+  Future<void> _saveTrips() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ownTrips = trips.where((t) => t.driver == 'আপনার পোস্ট').map((t) => t.toJson()).toList();
+    await prefs.setString('garigo_trips', jsonEncode(ownTrips));
+  }
+
   @override
   void dispose() {
     from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); vehicle.dispose();
@@ -79,11 +118,12 @@ class _GariGoHomeState extends State<GariGoHome> {
       message('কোথা থেকে, কোথায় এবং মোবাইল নম্বর লিখুন।'); return;
     }
     setState(() {
-      trips.insert(0, Trip(from: tripFrom.text.trim(), to: tripTo.text.trim(), date: tripDate.text.isEmpty ? 'তারিখ দেওয়া হয়নি' : tripDate.text, vehicle: vehicle.text.isEmpty ? 'গাড়ি উল্লেখ নেই' : vehicle.text, phone: tripPhone.text.trim(), driver: name.text.isEmpty ? 'নতুন চালক' : name.text.trim()));
+      trips.insert(0, Trip(from: tripFrom.text.trim(), to: tripTo.text.trim(), date: tripDate.text.isEmpty ? 'তারিখ দেওয়া হয়নি' : tripDate.text, vehicle: vehicle.text.isEmpty ? 'গাড়ি উল্লেখ নেই' : vehicle.text, phone: tripPhone.text.trim(), driver: 'আপনার পোস্ট'));
       tab = 1;
       tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear();
     });
-    message('আপনার ট্রিপটি এই ফোনের ডেমো তালিকায় যোগ হয়েছে।');
+    _saveTrips();
+    message('আপনার ট্রিপটি এই ফোনে সংরক্ষণ হয়েছে। অনলাইনে প্রকাশ এখনো চালু হয়নি।');
   }
 
   @override
@@ -175,10 +215,10 @@ class _GariGoHomeState extends State<GariGoHome> {
   Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
     const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 48)),
     const SizedBox(height: 12), const Center(child: Text('GariGo ব্যবহারকারী', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-    const SizedBox(height: 18), TextField(decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
-    const SizedBox(height: 12), FilledButton(onPressed: () => message('প্রোফাইল সংরক্ষণ করতে লগইন ও সার্ভার সংযোগ প্রয়োজন।'), child: const Text('প্রোফাইল সংরক্ষণ')),
-    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.2')),
+    const SizedBox(height: 18), TextField(controller: name, decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
+    const SizedBox(height: 12), FilledButton(onPressed: () async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('garigo_name', name.text.trim()); await prefs.setString('garigo_phone', phone.text.trim()); if (mounted) message('প্রোফাইলের তথ্য এই ফোনে সংরক্ষণ হয়েছে।'); }, child: const Text('প্রোফাইল সংরক্ষণ')),
+    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.3')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

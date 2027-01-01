@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geolocator/geolocator.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +49,8 @@ class _GariGoHomeState extends State<GariGoHome> {
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool driverMode = false;
+  String locationLabel = 'লোকেশন এখনো নেওয়া হয়নি';
+  String verificationStatus = 'আবেদন করা হয়নি';
   final List<Map<String, String>> bookingRequests = [];
   final List<Trip> trips = [
     Trip(from: 'ময়মনসিংহ', to: 'ঢাকা', date: 'আজ', vehicle: 'প্রাইভেট কার', phone: '01XXXXXXXXX', driver: 'রহিম'),
@@ -86,6 +89,7 @@ class _GariGoHomeState extends State<GariGoHome> {
       name.text = prefs.getString('garigo_name') ?? '';
       phone.text = prefs.getString('garigo_phone') ?? '';
       driverMode = prefs.getBool('garigo_driver_mode') ?? false;
+      verificationStatus = prefs.getString('garigo_driver_verification_status') ?? 'আবেদন করা হয়নি';
     });
   }
 
@@ -98,6 +102,65 @@ class _GariGoHomeState extends State<GariGoHome> {
     if (index < 0 || index >= bookingRequests.length) return;
     setState(() => bookingRequests[index]['status'] = status);
     await _saveBookings();
+  }
+
+  Future<void> _getCurrentLocation() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        message('লোকেশন অনুমতি দেওয়া হয়নি। ফোনের Settings থেকে অনুমতি দিন।');
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        message('ফোনের Location/GPS চালু করুন।');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
+      setState(() => locationLabel = 'অক্ষাংশ: ${position.latitude.toStringAsFixed(5)}, দ্রাঘিমাংশ: ${position.longitude.toStringAsFixed(5)}');
+    } catch (_) {
+      message('বর্তমান লোকেশন নেওয়া যায়নি। পরে আবার চেষ্টা করুন।');
+    }
+  }
+
+  Future<void> _applyDriverVerification() async {
+    final license = TextEditingController();
+    final vehicleReg = TextEditingController();
+    final applicant = TextEditingController(text: name.text);
+    final result = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('চালক যাচাইয়ের আবেদন'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: applicant, decoration: const InputDecoration(labelText: 'চালকের নাম')),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর')),
+        TextField(controller: license, decoration: const InputDecoration(labelText: 'ড্রাইভিং লাইসেন্স নম্বর')),
+        TextField(controller: vehicleReg, decoration: const InputDecoration(labelText: 'গাড়ির রেজিস্ট্রেশন নম্বর')),
+        const SizedBox(height: 8),
+        const Text('এটি স্থানীয় ডেমো আবেদন। কর্তৃপক্ষের যাচাই বা অনুমোদন নয়।', style: TextStyle(fontSize: 12)),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('আবেদন সংরক্ষণ')),
+      ],
+    ));
+    if (result == true) {
+      if (applicant.text.trim().isEmpty || !_validBangladeshPhone(phone.text) || license.text.trim().isEmpty || vehicleReg.text.trim().isEmpty) {
+        message('নাম, সঠিক মোবাইল, লাইসেন্স ও গাড়ির নম্বর পূরণ করুন।');
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('garigo_driver_verification', jsonEncode({
+          'name': applicant.text.trim(), 'phone': phone.text.trim(),
+          'licenseNumber': license.text.trim(), 'vehicleRegistration': vehicleReg.text.trim(),
+          'status': 'পর্যালোচনার অপেক্ষায়',
+        }));
+        await prefs.setString('garigo_driver_verification_status', 'পর্যালোচনার অপেক্ষায়');
+        if (mounted) setState(() => verificationStatus = 'পর্যালোচনার অপেক্ষায়');
+        message('আবেদন এই ফোনে সংরক্ষিত হয়েছে। এখনো যাচাই হয়নি।');
+      }
+    }
+    license.dispose();
+    vehicleReg.dispose();
+    applicant.dispose();
   }
 
   bool _validBangladeshPhone(String value) {
@@ -222,6 +285,8 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), DropdownButtonFormField<String>(value: vehicleType, decoration: const InputDecoration(labelText: 'গাড়ির ধরন', border: OutlineInputBorder()), items: ['সব গাড়ি', 'প্রাইভেট কার', 'মাইক্রোবাস', 'হাইএস', 'পিকআপ', 'ট্রাক'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => vehicleType = v ?? 'সব গাড়ি')),
     const SizedBox(height: 12), FilledButton.icon(onPressed: () => setState(() { searchApplied = true; tab = 1; }), icon: const Icon(Icons.search), label: const Text('গাড়ি খুঁজুন')),
     const SizedBox(height: 8), OutlinedButton.icon(onPressed: _clearSearch, icon: const Icon(Icons.clear_all), label: const Text('অনুসন্ধান মুছুন')),
+    const SizedBox(height: 8), OutlinedButton.icon(onPressed: _getCurrentLocation, icon: const Icon(Icons.my_location), label: const Text('আমার বর্তমান লোকেশন নিন')),
+    Text(locationLabel, style: const TextStyle(fontSize: 12, color: Colors.black54)),
     const SizedBox(height: 8), const Text('নিচের তালিকাটি নমুনা তথ্য; এখনো বাস্তব বুকিং বা অনলাইন গাড়ির ডেটা যুক্ত হয়নি।', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
 
@@ -251,7 +316,8 @@ class _GariGoHomeState extends State<GariGoHome> {
     const Text('ডেমো ড্রাইভার তালিকা ও নমুনা রেটিং'),
     const SizedBox(height: 12),
     ...List.generate(drivers.length, (i) => Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.person)), title: Text(drivers[i]), subtitle: Text('পেশাদার চালক • ★ ${i == 0 ? '4.8' : i == 1 ? '4.6' : '4.5'} • নমুনা প্রোফাইল'), trailing: IconButton(icon: const Icon(Icons.call, color: green), onPressed: () => message('ডেমো অ্যাপে বাস্তব ফোন নম্বর যুক্ত নেই।'))))),
-    const Text('বাস্তব যাচাইকৃত ড্রাইভার ও যোগাযোগের তথ্য যুক্ত করার কাজ বাকি।', style: TextStyle(color: Colors.black54, fontSize: 12)),
+    Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: green), title: const Text('চালক যাচাই'), subtitle: Text('আবেদনের অবস্থা: $verificationStatus'), trailing: const Icon(Icons.chevron_right), onTap: _applyDriverVerification)),
+    const Text('এটি স্থানীয় আবেদন ফর্ম; প্রশাসনিক যাচাই ও অনুমোদন এখনো চালু হয়নি.', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
 
   Widget postPage() => ListView(padding: const EdgeInsets.all(16), children: [

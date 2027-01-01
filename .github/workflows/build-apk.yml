@@ -22,6 +22,23 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.garigo .
+      - name: Add Android location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          marker = '<manifest'
+          start = s.find(marker)
+          end = s.find('>', start) + 1
+          permissions = '''
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+          '''
+          if 'android.permission.ACCESS_FINE_LOCATION' not in s:
+              s = s[:end] + permissions + s[end:]
+              p.write_text(s)
+          PY
       - name: Install packages
         run: flutter pub get
       - name: Run Flutter widget tests

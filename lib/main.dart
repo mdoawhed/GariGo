@@ -270,7 +270,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 12), const Center(child: Text('GariGo ব্যবহারকারী', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
     const SizedBox(height: 18), TextField(controller: name, decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
-    const SizedBox(height: 12), FilledButton(onPressed: () async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('garigo_name', name.text.trim()); await prefs.setString('garigo_phone', phone.text.trim()); if (mounted) message('প্রোফাইলের তথ্য এই ফোনে সংরক্ষণ হয়েছে।'); }, child: const Text('প্রোফাইল সংরক্ষণ')),
+    const SizedBox(height: 12), FilledButton(onPressed: () async { if (phone.text.trim().isNotEmpty && !_validBangladeshPhone(phone.text)) { message('সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।'); return; } final prefs = await SharedPreferences.getInstance(); await prefs.setString('garigo_name', name.text.trim()); await prefs.setString('garigo_phone', phone.text.trim()); if (mounted) message('প্রোফাইলের তথ্য এই ফোনে সংরক্ষণ হয়েছে।'); }, child: const Text('প্রোফাইল সংরক্ষণ')),
     const SizedBox(height: 18),
     Card(child: Column(children: [
       ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ'), trailing: CircleAvatar(radius: 14, child: Text('${bookingRequests.length}'))),

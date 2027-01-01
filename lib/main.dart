@@ -278,7 +278,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     Card(child: Column(children: [
       ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ'), trailing: CircleAvatar(radius: 14, child: Text('${bookingRequests.length}'))),
       if (bookingRequests.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('এখনো কোনো বুকিং অনুরোধ নেই।')),
-      ...bookingRequests.take(10).map((b) => ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from']} → ${b['to']}'), subtitle: Text('${b['vehicle']} • ${b['date']}\\n${b['status']}'))),
+      ...bookingRequests.take(10).map((b) => ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from']} → ${b['to']}'), subtitle: Text('${b['vehicle']} • ${b['date']}\n${b['status']}'))),
     ])),
     const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.6')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),

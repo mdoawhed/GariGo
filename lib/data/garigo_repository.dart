@@ -128,12 +128,14 @@ class GariGoRepository {
   Future<void> saveProfile({required String name}) async {
     final user = _auth.currentUser;
     if (user == null) throw StateError('লগইন প্রয়োজন।');
-    await _db.collection('users').doc(user.uid).set({
+    final profileRef = _db.collection('users').doc(user.uid);
+    final existing = await profileRef.get();
+    await profileRef.set({
       'uid': user.uid,
       'name': name.trim(),
       'phone': user.phoneNumber ?? '',
       'updatedAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
+      if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     await _db.collection('driver_public_profiles').doc(user.uid).set({
       'uid': user.uid,

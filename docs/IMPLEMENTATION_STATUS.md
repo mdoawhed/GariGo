@@ -34,3 +34,11 @@ Last checked: 2 January 2027
 - Provide/confirm the Firebase account UID for the initial owner-admin claim after OTP sign-in is working.
 
 Never put OTPs, passwords, Firebase service-account private keys or bKash secrets in source control or chat.
+
+
+## Scope update (2 January 2027)
+- Owner decision: exclude bKash/payment from the app for now. No payment flow is in the active implementation scope.
+- Added the Cloud Firestore dependency and a repository/data layer for authenticated trip publishing, trip discovery, bookings, driver verification submissions, driver ratings and complaints.
+- Firestore rules now include public driver display profiles, empty-return trip metadata and completed-booking-linked driver ratings. Payment-intent rules and payment emulator test were removed.
+- Important: the visible Flutter screens are not yet migrated to this repository layer. They still use local sample data/SharedPreferences. The repository layer is a foundation, not a completed multi-user app.
+- Firestore rules are still not deployed to the live Firebase project. The app still needs owner-side Firebase setup verification, initial admin provisioning, UI integration, multi-device tests and production hardening.

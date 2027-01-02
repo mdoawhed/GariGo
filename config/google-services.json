@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "426207162299",
+    "project_id": "garigo-1dbe9",
+    "storage_bucket": "garigo-1dbe9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:426207162299:android:7376f98ef23c056d7e5e9e",
+        "android_client_info": {
+          "package_name": "com.garigo.garigo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlN28LOtW1AlkZfCTrNO6rg1H6HYBvB6o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

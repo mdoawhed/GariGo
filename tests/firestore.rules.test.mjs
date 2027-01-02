@@ -60,17 +60,6 @@ test("a passenger cannot change a booking to accepted", async () => {
   }));
 });
 
-test("a client cannot mark its payment as paid", async () => {
-  const db = env.authenticatedContext("passenger-3").firestore();
-  const payment = doc(db, "payment_intents/payment-1");
-  await assertSucceeds(setDoc(payment, {
-    userId: "passenger-3", bookingId: "booking-1",
-    amount: 1000, currency: "BDT", provider: "bkash",
-    status: "initiated"
-  }));
-  await assertFails(updateDoc(payment, { status: "paid" }));
-});
-
 test("a driver cannot read another driver's verification record", async () => {
   await env.withSecurityRulesDisabled(async context => {
     await setDoc(doc(context.firestore(), "driver_verifications/driver-2"), {

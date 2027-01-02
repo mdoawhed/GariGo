@@ -91,11 +91,35 @@ class GariGoRepository {
       .snapshots()
       .map((s) => s.docs.map((d) => {'id': d.id, ...d.data()}).toList());
 
-  Future<void> updateBookingStatus(String bookingId, String status) {
+  Future<void> updateBookingStatus(String bookingId, String status) async {
     if (!['accepted', 'rejected', 'completed', 'cancelled'].contains(status)) {
       throw ArgumentError.value(status, 'status');
     }
-    return _db.collection('bookings').doc(bookingId).update({
+    final bookingRef = _db.collection('bookings').doc(bookingId);
+    if (status == 'accepted') {
+      await _db.runTransaction((transaction) async {
+        final booking = await transaction.get(bookingRef);
+        if (!booking.exists || booking.data()?['driverId'] != uid || booking.data()?['status'] != 'pending') {
+          throw StateError('এই বুকিং গ্রহণ করার অনুমতি নেই বা বুকিংটি আর অপেক্ষমাণ নয়।');
+        }
+        final tripRef = _db.collection('trips').doc(booking.data()?['tripId']);
+        final trip = await transaction.get(tripRef);
+        final seats = (trip.data()?['availableSeats'] as num?)?.toInt() ?? 0;
+        if (!trip.exists || trip.data()?['driverId'] != uid || trip.data()?['status'] != 'active' || seats < 1) {
+          throw StateError('এই ট্রিপে আর আসন খালি নেই।');
+        }
+        transaction.update(tripRef, {
+          'availableSeats': seats - 1,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        transaction.update(bookingRef, {
+          'status': 'accepted',
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+      return;
+    }
+    await bookingRef.update({
       'status': status,
       'updatedAt': FieldValue.serverTimestamp(),
     });

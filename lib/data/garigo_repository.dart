@@ -45,6 +45,7 @@ class GariGoRepository {
     String? driverName,
     String? driverPhone,
     String? photoUrl,
+    String? availabilityTime,
     int? price,
     String? notes,
   }) async {
@@ -57,6 +58,7 @@ class GariGoRepository {
       'from': from.trim(),
       'to': to.trim(),
       'date': date,
+      if (availabilityTime != null && availabilityTime.trim().isNotEmpty) 'availabilityTime': availabilityTime.trim(),
       'vehicleType': vehicleType.trim(),
       'availableSeats': availableSeats,
       'emptyReturn': emptyReturn,

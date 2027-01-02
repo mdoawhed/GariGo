@@ -5,7 +5,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'data/garigo_repository.dart';
-import 'auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,23 +12,26 @@ Future<void> main() async {
   try {
     await Firebase.initializeApp();
     firebaseReady = true;
+    // Keep Firebase UID-based Firestore ownership without showing an OTP screen.
+    if (FirebaseAuth.instance.currentUser == null) {
+      await FirebaseAuth.instance.signInAnonymously();
+    }
   } catch (_) {
-    // Firebase project configuration must be added before real OTP can work.
+    // The app still opens; online actions report when the connection is unavailable.
   }
-  runApp(GariGoApp(firebaseReady: firebaseReady));
+  runApp(const GariGoApp());
 }
 
 const green = Color(0xFF16834A);
 const pale = Color(0xFFF3F8F3);
 
 class GariGoApp extends StatelessWidget {
-  final bool firebaseReady;
-  const GariGoApp({super.key, required this.firebaseReady});
+  const GariGoApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'GariGo', debugShowCheckedModeBanner: false,
     theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: green), scaffoldBackgroundColor: pale, useMaterial3: true, appBarTheme: const AppBarTheme(backgroundColor: pale)),
-    home: AuthGate(firebaseReady: firebaseReady, child: const GariGoHome()),
+    home: const GariGoHome(),
   );
 }
 
@@ -145,7 +147,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> _applyDriverVerification() async {
-    if (!online) { message('চালক যাচাইয়ের জন্য OTP লগইন করুন।'); return; }
+    if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
     final license = TextEditingController();
     final vehicleReg = TextEditingController();
     final applicant = TextEditingController(text: name.text);
@@ -330,7 +332,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> requestBooking(Trip trip) async {
-    if (!online) { message('প্রথমে OTP দিয়ে লগইন করুন।'); return; }
+    if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
     if (trip.id.isEmpty || trip.driverId.isEmpty) { message('এই নমুনা পোস্টে অনলাইন বুকিং সম্ভব নয়।'); return; }
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('বুকিংয়ের অনুরোধ'),
@@ -349,7 +351,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> postTrip() async {
-    if (!online) { message('প্রথমে OTP দিয়ে লগইন করুন।'); return; }
+    if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
     if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty) {
       message('কোথা থেকে, কোথায়, তারিখ ও গাড়ির ধরন লিখুন।'); return;
     }
@@ -370,9 +372,14 @@ class _GariGoHomeState extends State<GariGoHome> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['হোম', 'খালি গাড়ি', 'ড্রাইভার', 'গাড়ি যোগ করুন', 'প্রোফাইল'];
+    final pageTitle = tab == 3 ? 'গাড়ি যোগ করুন' : tab == 1 ? 'খালি গাড়ি' : 'GariGo';
+    final isHome = tab == 0 && !showSearchForm && !showAllTrips;
     return Scaffold(
       appBar: AppBar(
+        leading: isHome ? null : IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => setState(() { tab = 0; showSearchForm = false; showAllTrips = false; }),
+        ),
         elevation: 0,
         backgroundColor: green,
         foregroundColor: Colors.white,
@@ -386,25 +393,14 @@ class _GariGoHomeState extends State<GariGoHome> {
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('GariGo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21, letterSpacing: .3)),
-            Text(tab == 0 ? 'গাড়ি খুঁজুন, যাত্রা সহজ করুন।' : titles[tab],
+            Text(isHome ? 'গাড়ি খুঁজুন, যাত্রা সহজ করুন।' : pageTitle,
               style: const TextStyle(fontSize: 10, color: Colors.white70)),
           ]),
         ]),
       ),
-      body: tab == 0
-          ? (showSearchForm ? searchPage() : showAllTrips ? allTripsPage() : homePage())
-          : IndexedStack(index: tab, children: [homePage(), returnPage(), driverPage(), postPage(), profilePage()]),
-      bottomNavigationBar: tab == 0 ? null : NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() { tab = v; if (v == 0) { showSearchForm = false; showAllTrips = false; } }),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'হোম'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'খালি গাড়ি'),
-          NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'ড্রাইভার'),
-          NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'গাড়ি যোগ'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'প্রোফাইল'),
-        ],
-      ),
+      body: tab == 3 ? postPage()
+          : tab == 1 ? returnPage()
+          : (showSearchForm ? searchPage() : showAllTrips ? allTripsPage() : homePage()),
     );
   }
 
@@ -453,7 +449,7 @@ class _GariGoHomeState extends State<GariGoHome> {
             title: 'গাড়ি যোগ করুন',
             subtitle: 'আপনার গাড়ির তথ্য ও যাত্রার রুট পোস্ট করুন',
             tag: 'চালকদের জন্য',
-            onTap: () => setState(() { tab = 3; showSearchForm = false; }),
+            onTap: () => setState(() { tab = 3; showSearchForm = false; showAllTrips = false; }),
           ),
           const SizedBox(height: 15),
           _homeActionCard(
@@ -494,7 +490,7 @@ class _GariGoHomeState extends State<GariGoHome> {
           IconButton(onPressed: () => setState(() {}), tooltip: 'রিফ্রেশ', icon: const Icon(Icons.refresh)),
         ]),
         const Text('চালকদের পোস্ট করা সব সক্রিয় গাড়ির তথ্য এখানে দেখা যাবে।'),
-        if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('সব গাড়ির তালিকা দেখতে OTP লগইন করুন।')),
+        if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।')),
         if (snapshot.hasError) Text('ডেটা লোড হয়নি: ${snapshot.error}'),
         if (online && snapshot.connectionState == ConnectionState.waiting) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
         if (online && !snapshot.hasError && snapshot.connectionState != ConnectionState.waiting && items.isEmpty)
@@ -601,7 +597,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 8), OutlinedButton.icon(onPressed: _clearSearch, icon: const Icon(Icons.clear_all), label: const Text('অনুসন্ধান মুছুন')),
     const SizedBox(height: 8), OutlinedButton.icon(onPressed: _getCurrentLocation, icon: const Icon(Icons.my_location), label: const Text('আমার বর্তমান লোকেশন নিন')),
     Text(locationLabel, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-    const SizedBox(height: 8), const Text('সক্রিয় অনলাইন ট্রিপ দেখতে OTP লগইন করুন।', style: TextStyle(color: Colors.black54, fontSize: 12)),
+    const SizedBox(height: 8), const Text('গাড়ির তথ্য দেখতে ইন্টারনেট সংযোগ চালু রাখুন।', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
 
   Widget returnPage() {
@@ -632,7 +628,7 @@ class _GariGoHomeState extends State<GariGoHome> {
         return ListView(padding: const EdgeInsets.all(16), children: [
           const Text('অনলাইনে পাওয়া গাড়ি', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
           const Text('অন্য চালকদের প্রকাশ করা সক্রিয় ট্রিপ এখানে দেখা যাবে।'),
-          if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('গাড়ি দেখতে OTP লগইন করুন।')),
+          if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।')),
           if (snapshot.hasError) Text('ডেটা লোড হয়নি: ${snapshot.error}'),
           if (snapshot.connectionState == ConnectionState.waiting && online) const Center(child: CircularProgressIndicator()),
           if (online && !snapshot.hasError && snapshot.connectionState != ConnectionState.waiting && matches.isEmpty)
@@ -666,7 +662,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const Text('চালকের বুকিং অনুরোধ', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
     const Text('আপনার ট্রিপের জন্য যাত্রীদের পাঠানো অনুরোধ এখানে দেখাবে।'),
     const SizedBox(height: 12),
-    if (!online) const Text('বুকিং অনুরোধ দেখতে OTP লগইন করুন।'),
+    if (!online) const Text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'),
     if (online) StreamBuilder<List<Map<String, dynamic>>>(
       stream: repository.watchDriverBookings(),
       builder: (context, snapshot) {
@@ -705,7 +701,7 @@ class _GariGoHomeState extends State<GariGoHome> {
         ))).toList());
       },
     ),
-    if (!online) const Text('নিজের পোস্ট দেখতে OTP লগইন করুন।'),
+    if (!online) const Text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'),
     const Divider(height: 28),
     const Text('চালক যাচাই', style: TextStyle(fontWeight: FontWeight.bold)),
     Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: green), title: const Text('চালক যাচাই আবেদন'), subtitle: Text('আবেদনের অবস্থা: $verificationStatus'), trailing: const Icon(Icons.chevron_right), onTap: _applyDriverVerification)),
@@ -723,7 +719,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   ]);
 
   Future<void> _submitComplaint() async {
-    if (!online) { message('অভিযোগ পাঠাতে OTP লগইন করুন।'); return; }
+    if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
     final description = TextEditingController();
     String category = 'নিরাপত্তা';
     final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
@@ -778,7 +774,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), TextField(controller: seats, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'খালি আসন সংখ্যা (১–২০)', border: OutlineInputBorder())),
     const SizedBox(height: 10), CheckboxListTile(contentPadding: EdgeInsets.zero, value: emptyReturnOnly, onChanged: (v) => setState(() => emptyReturnOnly = v ?? false), title: const Text('খালি ফেরত গাড়ি হিসেবে দেখান'), controlAffinity: ListTileControlAffinity.leading),
     const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
-    const SizedBox(height: 8), const Text('পোস্ট প্রকাশের জন্য OTP লগইন এবং Firestore সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    const SizedBox(height: 8), const Text('পোস্ট প্রকাশের জন্য ইন্টারনেট সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 
   Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
@@ -793,14 +789,14 @@ class _GariGoHomeState extends State<GariGoHome> {
         await prefs.setString('garigo_name', name.text.trim());
         await prefs.setString('garigo_phone', phone.text.trim());
         if (online) await repository.saveProfile(name: name.text);
-        if (mounted) message(online ? 'প্রোফাইল অনলাইনে সংরক্ষণ হয়েছে।' : 'নাম এই ফোনে সংরক্ষণ হয়েছে; অনলাইন প্রোফাইলের জন্য OTP লগইন করুন।');
+        if (mounted) message(online ? 'প্রোফাইল অনলাইনে সংরক্ষণ হয়েছে।' : 'নাম এই ফোনে সংরক্ষণ হয়েছে।');
       } catch (e) { if (mounted) message('প্রোফাইল সংরক্ষণ হয়নি: $e'); }
     }, child: const Text('প্রোফাইল সংরক্ষণ')),
     const SizedBox(height: 8), OutlinedButton.icon(onPressed: _submitComplaint, icon: const Icon(Icons.report_gmailerrorred), label: const Text('অভিযোগ / নিরাপত্তা রিপোর্ট পাঠান')),
     const SizedBox(height: 18),
     Card(child: Column(children: [
       ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ')),
-      if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('নিজের বুকিং দেখতে OTP লগইন করুন।')),
+      if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।')),
       if (online) StreamBuilder<List<Map<String, dynamic>>>(
         stream: repository.watchMyBookings(),
         builder: (context, snapshot) {
@@ -819,6 +815,6 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 18),
     if (online) ListTile(leading: const Icon(Icons.logout), title: const Text('লগআউট'), onTap: () async { await FirebaseAuth.instance.signOut(); }),
     const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo • পরীক্ষামূলক সংস্করণ')),
-    const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    const Text('GariGo • গাড়ি খুঁজুন, যাত্রা সহজ করুন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

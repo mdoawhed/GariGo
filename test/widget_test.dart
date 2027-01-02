@@ -41,7 +41,7 @@ void main() {
     expect(find.text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'), findsOneWidget);
   });
 
-  testWidgets('Driver posting option opens the trip posting screen', (tester) async {
+  testWidgets('Driver posting option opens the new vehicle information form', (tester) async {
     useLargeTestViewport(tester);
     await tester.pumpWidget(const MaterialApp(home: GariGoHome()));
     await tester.pumpAndSettle();
@@ -49,6 +49,11 @@ void main() {
     await tester.tap(find.text('গাড়ি যোগ করুন').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('গাড়ির ট্রিপ পোস্ট করুন'), findsOneWidget);
+    expect(find.text('চালকের নাম'), findsOneWidget);
+    expect(find.text('কোথা থেকে খালি আসবে'), findsOneWidget);
+    expect(find.text('কোথায় আসবে'), findsOneWidget);
+    expect(find.text('কত তারিখে গাড়ি খালি আসবে'), findsOneWidget);
+    expect(find.text('গাড়ির নাম ও মডেল'), findsOneWidget);
+    expect(find.text('গাড়ির ছবি (ঐচ্ছিক)'), findsOneWidget);
   });
 }

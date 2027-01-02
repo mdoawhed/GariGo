@@ -194,3 +194,32 @@ test("driver acceptance must atomically reduce the trip seat count", async () =>
     transaction.update(bookingRef, { status: "accepted" });
   }));
 });
+
+
+test("trip seat count cannot be increased beyond the supported limit", async () => {
+  const db = env.authenticatedContext("driver-capacity").firestore();
+  const trip = doc(db, "trips/capacity-trip");
+  await assertSucceeds(setDoc(trip, {
+    driverId: "driver-capacity", from: "A", to: "B",
+    date: "2027-01-03", vehicleType: "Car",
+    availableSeats: 4, emptyReturn: false, status: "active"
+  }));
+  await assertFails(updateDoc(trip, { availableSeats: 21 }));
+  await assertSucceeds(updateDoc(trip, { availableSeats: 0 }));
+});
+
+test("complaints need a valid category and a useful description", async () => {
+  const db = env.authenticatedContext("complainant-1").firestore();
+  await assertFails(setDoc(doc(db, "complaints/too-short"), {
+    userId: "complainant-1", category: "নিরাপত্তা",
+    description: "bad", status: "open"
+  }));
+  await assertFails(setDoc(doc(db, "complaints/bad-category"), {
+    userId: "complainant-1", category: "unknown",
+    description: "This is a longer complaint", status: "open"
+  }));
+  await assertSucceeds(setDoc(doc(db, "complaints/valid"), {
+    userId: "complainant-1", category: "নিরাপত্তা",
+    description: "এই গাড়ির চালক খুব দ্রুত চালাচ্ছিলেন", status: "open"
+  }));
+});

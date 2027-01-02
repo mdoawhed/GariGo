@@ -64,7 +64,7 @@ service cloud.firestore {
         && request.resource.data.driverId == resource.data.driverId
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
-            'from', 'to', 'date', 'availabilityTime', 'vehicleType', 'availableSeats',
+            'from', 'to', 'date', 'availabilityTime', 'vehicleType', 'driverName', 'driverPhone', 'availableSeats',
             'emptyReturn', 'photoUrl', 'price', 'notes', 'status', 'updatedAt'
           ])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['availableSeats'])

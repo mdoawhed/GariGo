@@ -35,6 +35,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /driver_public_profiles/{uid} {
+      allow read: if true;
+      allow create, update: if isOwner(uid) && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid', 'name', 'updatedAt']);
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
     match /trips/{tripId} {
       // Public discovery is intentional; do not put private identity documents
       // or sensitive contact data in public trip documents.
@@ -45,7 +51,7 @@ service cloud.firestore {
         && request.resource.data.status == 'active'
         && request.resource.data.keys().hasOnly([
           'driverId', 'from', 'to', 'date', 'vehicleType',
-          'availableSeats', 'price', 'notes', 'status',
+          'availableSeats', 'emptyReturn', 'price', 'notes', 'status',
           'createdAt', 'updatedAt'
         ]);
 
@@ -56,7 +62,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'from', 'to', 'date', 'vehicleType', 'availableSeats',
-            'price', 'notes', 'status', 'updatedAt'
+            'emptyReturn', 'price', 'notes', 'status', 'updatedAt'
           ]);
 
       allow delete: if signedIn()
@@ -105,25 +111,24 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /payment_intents/{paymentId} {
+    match /driver_ratings/{bookingId} {
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'initiated'
-        && request.resource.data.keys().hasOnly([
-          'userId', 'bookingId', 'amount', 'currency',
-          'provider', 'status', 'createdAt'
-        ]);
-
-      allow read: if isAdmin()
-        || (signedIn() && resource.data.userId == request.auth.uid);
-
-      // Payment confirmation is performed by trusted backend code.
+        && request.resource.data.bookingId == bookingId
+        && request.resource.data.reviewerId == request.auth.uid
+        && request.resource.data.behavior is int && request.resource.data.behavior >= 1 && request.resource.data.behavior <= 5
+        && request.resource.data.safety is int && request.resource.data.safety >= 1 && request.resource.data.safety <= 5
+        && request.resource.data.trafficRules is int && request.resource.data.trafficRules >= 1 && request.resource.data.trafficRules <= 5
+        && get(/databases/$(database)/documents/bookings/$(bookingId)).data.passengerId == request.auth.uid
+        && get(/databases/$(database)/documents/bookings/$(bookingId)).data.driverId == request.resource.data.driverId
+        && get(/databases/$(database)/documents/bookings/$(bookingId)).data.status == 'completed';
+      allow read: if true;
       allow update, delete: if isAdmin();
     }
 
     match /complaints/{complaintId} {
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'open'
         && request.resource.data.keys().hasOnly([
           'userId', 'bookingId', 'category', 'description',
           'status', 'createdAt'

@@ -2,22 +2,32 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const GariGoApp());
+  var firebaseReady = false;
+  try {
+    await Firebase.initializeApp();
+    firebaseReady = true;
+  } catch (_) {
+    // Firebase project configuration must be added before real OTP can work.
+  }
+  runApp(GariGoApp(firebaseReady: firebaseReady));
 }
 
 const green = Color(0xFF16834A);
 const pale = Color(0xFFF3F8F3);
 
 class GariGoApp extends StatelessWidget {
-  const GariGoApp({super.key});
+  final bool firebaseReady;
+  const GariGoApp({super.key, required this.firebaseReady});
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'GariGo', debugShowCheckedModeBanner: false,
     theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: green), scaffoldBackgroundColor: pale, useMaterial3: true, appBarTheme: const AppBarTheme(backgroundColor: pale)),
-    home: const GariGoHome(),
+    home: AuthGate(firebaseReady: firebaseReady, child: const GariGoHome()),
   );
 }
 

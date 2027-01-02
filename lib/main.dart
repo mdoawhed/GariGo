@@ -344,13 +344,44 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Widget driverPage() => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('ড্রাইভার খুঁজুন', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-    const Text('ডেমো ড্রাইভার তালিকা ও নমুনা রেটিং'),
+    const Text('চালকের বুকিং অনুরোধ', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+    const Text('আপনার ট্রিপের জন্য যাত্রীদের পাঠানো অনুরোধ এখানে দেখাবে।'),
     const SizedBox(height: 12),
-    ...List.generate(drivers.length, (i) => Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.person)), title: Text(drivers[i]), subtitle: Text('পেশাদার চালক • ★ ${i == 0 ? '4.8' : i == 1 ? '4.6' : '4.5'} • নমুনা প্রোফাইল'), trailing: IconButton(icon: const Icon(Icons.call, color: green), onPressed: () => message('ডেমো অ্যাপে বাস্তব ফোন নম্বর যুক্ত নেই।'))))),
-    Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: green), title: const Text('চালক যাচাই'), subtitle: Text('আবেদনের অবস্থা: $verificationStatus'), trailing: const Icon(Icons.chevron_right), onTap: _applyDriverVerification)),
-    const Text('এটি স্থানীয় আবেদন ফর্ম; প্রশাসনিক যাচাই ও অনুমোদন এখনো চালু হয়নি.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+    if (!online) const Text('বুকিং অনুরোধ দেখতে OTP লগইন করুন।'),
+    if (online) StreamBuilder<List<Map<String, dynamic>>>(
+      stream: repository.watchDriverBookings(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Text('বুকিং লোড হয়নি: ${snapshot.error}');
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        final items = snapshot.data ?? [];
+        if (items.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('এখনো কোনো বুকিং অনুরোধ আসেনি।'));
+        return Column(children: items.map((b) {
+          final status = b['status'] ?? 'pending';
+          final label = status == 'pending' ? 'অপেক্ষমাণ' : status == 'accepted' ? 'গৃহীত' : status == 'rejected' ? 'বাতিল' : status == 'completed' ? 'সম্পন্ন' : status;
+          return Card(child: ListTile(
+            title: Text('${b['from'] ?? ''} → ${b['to'] ?? ''}'),
+            subtitle: Text('${b['vehicleType'] ?? ''} • ${b['date'] ?? ''}\nঅবস্থা: $label'),
+            isThreeLine: true,
+            trailing: status == 'pending' ? Wrap(spacing: 2, children: [
+              IconButton(tooltip: 'গ্রহণ করুন', icon: const Icon(Icons.check_circle, color: green), onPressed: () => _setOnlineBookingStatus(b['id'], 'accepted')),
+              IconButton(tooltip: 'বাতিল করুন', icon: const Icon(Icons.cancel_outlined, color: Colors.red), onPressed: () => _setOnlineBookingStatus(b['id'], 'rejected')),
+            ]) : status == 'accepted' ? IconButton(tooltip: 'যাত্রা সম্পন্ন', icon: const Icon(Icons.flag_outlined, color: green), onPressed: () => _setOnlineBookingStatus(b['id'], 'completed')) : null,
+          ));
+        }).toList());
+      },
+    ),
+    const Divider(height: 28),
+    const Text('চালক যাচাই', style: TextStyle(fontWeight: FontWeight.bold)),
+    Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: green), title: const Text('চালক যাচাই আবেদন'), subtitle: Text('আবেদনের অবস্থা: $verificationStatus'), trailing: const Icon(Icons.chevron_right), onTap: _applyDriverVerification)),
+    const Text('লাইসেন্স ও গাড়ির কাগজপত্র প্রশাসনিকভাবে যাচাই না হওয়া পর্যন্ত চালক যাচাইকৃত হিসেবে দেখানো হবে না.', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
+
+  Future<void> _setOnlineBookingStatus(String id, String status) async {
+    try {
+      await repository.updateBookingStatus(id, status);
+      if (mounted) message(status == 'accepted' ? 'বুকিং গ্রহণ করা হয়েছে।' : status == 'rejected' ? 'বুকিং বাতিল করা হয়েছে।' : 'যাত্রা সম্পন্ন হিসেবে চিহ্নিত হয়েছে।');
+    } catch (e) { if (mounted) message('অবস্থা আপডেট হয়নি: $e'); }
+  }
 
   Widget postPage() => ListView(padding: const EdgeInsets.all(16), children: [
     const Text('গাড়ির ট্রিপ পোস্ট করুন', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
@@ -363,7 +394,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), TextField(controller: vehicle, decoration: const InputDecoration(labelText: 'গাড়ির ধরন (যেমন: হাইএস)', border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: tripPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', border: OutlineInputBorder())),
     const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
-    const SizedBox(height: 8), const Text('পোস্টটি এই ফোনে সংরক্ষণ হবে; অনলাইনে প্রকাশের জন্য সার্ভার সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
+    const SizedBox(height: 8), const Text('পোস্ট প্রকাশের জন্য OTP লগইন এবং Firestore সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 
   Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
@@ -374,9 +405,22 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 12), FilledButton(onPressed: () async { if (phone.text.trim().isNotEmpty && !_validBangladeshPhone(phone.text)) { message('সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।'); return; } final prefs = await SharedPreferences.getInstance(); await prefs.setString('garigo_name', name.text.trim()); await prefs.setString('garigo_phone', phone.text.trim()); if (mounted) message('প্রোফাইলের তথ্য এই ফোনে সংরক্ষণ হয়েছে।'); }, child: const Text('প্রোফাইল সংরক্ষণ')),
     const SizedBox(height: 18),
     Card(child: Column(children: [
-      ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ'), trailing: CircleAvatar(radius: 14, child: Text('${bookingRequests.length}'))),
-      if (bookingRequests.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('এখনো কোনো বুকিং অনুরোধ নেই।')),
-      ...bookingRequests.take(10).map((b) => ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from']} → ${b['to']}'), subtitle: Text('${b['vehicle']} • ${b['date']}\n${b['status']}'))),
+      ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ')),
+      if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('নিজের বুকিং দেখতে OTP লগইন করুন।')),
+      if (online) StreamBuilder<List<Map<String, dynamic>>>(
+        stream: repository.watchMyBookings(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Padding(padding: const EdgeInsets.all(12), child: Text('বুকিং লোড হয়নি: ${snapshot.error}'));
+          if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator());
+          final items = snapshot.data ?? [];
+          if (items.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('এখনো কোনো বুকিং অনুরোধ নেই।'));
+          return Column(children: items.map((b) {
+            final status = b['status'] ?? 'pending';
+            final label = status == 'pending' ? 'অপেক্ষমাণ' : status == 'accepted' ? 'গৃহীত' : status == 'rejected' ? 'বাতিল' : status == 'completed' ? 'সম্পন্ন' : status == 'cancelled' ? 'আপনি বাতিল করেছেন' : status;
+            return ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from'] ?? ''} → ${b['to'] ?? ''}'), subtitle: Text('${b['vehicleType'] ?? ''} • ${b['date'] ?? ''}\nঅবস্থা: $label'), trailing: status == 'pending' ? TextButton(onPressed: () => _setOnlineBookingStatus(b['id'], 'cancelled'), child: const Text('বাতিল')) : null);
+          }).toList());
+        },
+      ),
     ])),
     const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.6')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),

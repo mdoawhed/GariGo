@@ -44,6 +44,7 @@ class GariGoRepository {
     required bool emptyReturn,
     String? driverName,
     String? driverPhone,
+    String? photoUrl,
     int? price,
     String? notes,
   }) async {
@@ -52,6 +53,7 @@ class GariGoRepository {
       'driverId': id,
       'driverName': (driverName ?? '').trim(),
       'driverPhone': (driverPhone ?? '').trim(),
+      if (photoUrl != null && photoUrl.trim().isNotEmpty) 'photoUrl': photoUrl.trim(),
       'from': from.trim(),
       'to': to.trim(),
       'date': date,

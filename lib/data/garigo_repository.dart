@@ -23,6 +23,13 @@ class GariGoRepository {
       .snapshots()
       .map((s) => s.docs.map((d) => {'id': d.id, ...d.data()}).toList());
 
+  Future<void> updateTrip(String tripId, Map<String, dynamic> details) async {
+    await _db.collection('trips').doc(tripId).update({
+      ...details,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> cancelTrip(String tripId) => _db.collection('trips').doc(tripId).update({
         'status': 'cancelled',
         'updatedAt': FieldValue.serverTimestamp(),

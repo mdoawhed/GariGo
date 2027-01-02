@@ -64,6 +64,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool driverMode = false;
+  bool emptyReturnOnly = true;
   String locationLabel = 'লোকেশন এখনো নেওয়া হয়নি';
   String verificationStatus = 'আবেদন করা হয়নি';
   final List<Map<String, String>> bookingRequests = [];
@@ -349,10 +350,10 @@ class _GariGoHomeState extends State<GariGoHome> {
     try {
       await repository.publishTrip(
         from: tripFrom.text, to: tripTo.text, date: tripDate.text,
-        vehicleType: vehicle.text, availableSeats: 4, emptyReturn: true,
+        vehicleType: vehicle.text, availableSeats: 4, emptyReturn: emptyReturnOnly,
       );
       if (!mounted) return;
-      setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); });
+      setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); emptyReturnOnly = true; });
       message('আপনার গাড়ির পোস্ট অনলাইনে প্রকাশ হয়েছে।');
     } catch (e) { message('পোস্ট করা যায়নি: $e'); }
   }
@@ -430,13 +431,24 @@ class _GariGoHomeState extends State<GariGoHome> {
           if (snapshot.connectionState == ConnectionState.waiting && online) const Center(child: CircularProgressIndicator()),
           if (online && !snapshot.hasError && snapshot.connectionState != ConnectionState.waiting && matches.isEmpty)
             const Padding(padding: EdgeInsets.all(20), child: Text('এখনো কোনো অনলাইন গাড়ির পোস্ট নেই।')),
-          ...matches.map((t) => Card(child: ListTile(
-            leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)),
-            title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
-            isThreeLine: true,
-            trailing: IconButton(tooltip: 'বুকিং অনুরোধ', icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t)),
-          ))),
+          ...matches.map((t) => Card(child: Column(children: [
+            ListTile(
+              leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)),
+              title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
+              isThreeLine: true,
+              trailing: IconButton(tooltip: 'বুকিং অনুরোধ', icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t)),
+            ),
+            if (t.driverId.isNotEmpty) StreamBuilder<List<Map<String, dynamic>>>(
+              stream: repository.watchDriverRatings(t.driverId),
+              builder: (context, ratingSnapshot) {
+                final ratings = ratingSnapshot.data ?? [];
+                if (ratings.isEmpty) return const Padding(padding: EdgeInsets.only(left: 16, right: 16, bottom: 12), child: Align(alignment: Alignment.centerLeft, child: Text('এখনো কোনো যাচাইকৃত যাত্রার রেটিং নেই।', style: TextStyle(fontSize: 12, color: Colors.black54))));
+                double avg(String key) => ratings.map((r) => (r[key] as num?)?.toDouble() ?? 0).fold<double>(0, (a, b) => a + b) / ratings.length;
+                return Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Align(alignment: Alignment.centerLeft, child: Text('রেটিং • আচরণ ${avg('behavior').toStringAsFixed(1)} / নিরাপত্তা ${avg('safety').toStringAsFixed(1)} / ট্রাফিক আইন ${avg('trafficRules').toStringAsFixed(1)}', style: const TextStyle(fontSize: 12, color: Colors.black87))));
+              },
+            ),
+          ]))),
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.add), label: const Text('নিজের গাড়ির পোস্ট দিন')),
         ]);
@@ -487,6 +499,38 @@ class _GariGoHomeState extends State<GariGoHome> {
     _adminPanel(),
   ]);
 
+  Future<void> _submitComplaint() async {
+    if (!online) { message('অভিযোগ পাঠাতে OTP লগইন করুন।'); return; }
+    final description = TextEditingController();
+    String category = 'নিরাপত্তা';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('অভিযোগ / নিরাপত্তা রিপোর্ট'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: category,
+            decoration: const InputDecoration(labelText: 'বিষয়'),
+            items: ['নিরাপত্তা', 'খারাপ আচরণ', 'ভাড়া / বুকিং সমস্যা', 'অন্যান্য'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) { if (v != null) setDialogState(() => category = v); },
+          ),
+          TextField(controller: description, maxLines: 4, decoration: const InputDecoration(labelText: 'ঘটনার বিবরণ')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('পাঠান')),
+        ],
+      ),
+    ));
+    if (ok == true) {
+      if (description.text.trim().length < 8) { message('অন্তত ৮ অক্ষরে ঘটনার বিবরণ লিখুন।'); }
+      else {
+        try { await repository.submitComplaint(category: category, description: description.text); if (mounted) message('অভিযোগ প্রশাসকের কাছে পাঠানো হয়েছে।'); }
+        catch (e) { if (mounted) message('অভিযোগ পাঠানো যায়নি: $e'); }
+      }
+    }
+    description.dispose();
+  }
+
   Future<void> _setOnlineBookingStatus(String id, String status) async {
     try {
       await repository.updateBookingStatus(id, status);
@@ -503,7 +547,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), TextField(controller: tripTo, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: tripDate, readOnly: true, onTap: () => pickDate(tripDate), decoration: const InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: vehicle, decoration: const InputDecoration(labelText: 'গাড়ির ধরন (যেমন: হাইএস)', border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(controller: tripPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', border: OutlineInputBorder())),
+    const SizedBox(height: 10), CheckboxListTile(contentPadding: EdgeInsets.zero, value: emptyReturnOnly, onChanged: (v) => setState(() => emptyReturnOnly = v ?? false), title: const Text('খালি ফেরত গাড়ি হিসেবে দেখান'), controlAffinity: ListTileControlAffinity.leading),
     const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
     const SizedBox(height: 8), const Text('পোস্ট প্রকাশের জন্য OTP লগইন এবং Firestore সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
@@ -513,7 +557,17 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 12), const Center(child: Text('GariGo ব্যবহারকারী', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
     const SizedBox(height: 18), TextField(controller: name, decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
-    const SizedBox(height: 12), FilledButton(onPressed: () async { if (phone.text.trim().isNotEmpty && !_validBangladeshPhone(phone.text)) { message('সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।'); return; } final prefs = await SharedPreferences.getInstance(); await prefs.setString('garigo_name', name.text.trim()); await prefs.setString('garigo_phone', phone.text.trim()); if (mounted) message('প্রোফাইলের তথ্য এই ফোনে সংরক্ষণ হয়েছে।'); }, child: const Text('প্রোফাইল সংরক্ষণ')),
+    const SizedBox(height: 12), FilledButton(onPressed: () async {
+      if (phone.text.trim().isNotEmpty && !_validBangladeshPhone(phone.text)) { message('সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।'); return; }
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('garigo_name', name.text.trim());
+        await prefs.setString('garigo_phone', phone.text.trim());
+        if (online) await repository.saveProfile(name: name.text);
+        if (mounted) message(online ? 'প্রোফাইল অনলাইনে সংরক্ষণ হয়েছে।' : 'নাম এই ফোনে সংরক্ষণ হয়েছে; অনলাইন প্রোফাইলের জন্য OTP লগইন করুন।');
+      } catch (e) { if (mounted) message('প্রোফাইল সংরক্ষণ হয়নি: $e'); }
+    }, child: const Text('প্রোফাইল সংরক্ষণ')),
+    const SizedBox(height: 8), OutlinedButton.icon(onPressed: _submitComplaint, icon: const Icon(Icons.report_gmailerrorred), label: const Text('অভিযোগ / নিরাপত্তা রিপোর্ট পাঠান')),
     const SizedBox(height: 18),
     Card(child: Column(children: [
       ListTile(leading: const Icon(Icons.receipt_long, color: green), title: const Text('আমার বুকিং অনুরোধ')),

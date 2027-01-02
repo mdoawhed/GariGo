@@ -140,6 +140,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> _applyDriverVerification() async {
+    if (!online) { message('চালক যাচাইয়ের জন্য OTP লগইন করুন।'); return; }
     final license = TextEditingController();
     final vehicleReg = TextEditingController();
     final applicant = TextEditingController(text: name.text);
@@ -147,36 +148,136 @@ class _GariGoHomeState extends State<GariGoHome> {
       title: const Text('চালক যাচাইয়ের আবেদন'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: applicant, decoration: const InputDecoration(labelText: 'চালকের নাম')),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর')),
         TextField(controller: license, decoration: const InputDecoration(labelText: 'ড্রাইভিং লাইসেন্স নম্বর')),
         TextField(controller: vehicleReg, decoration: const InputDecoration(labelText: 'গাড়ির রেজিস্ট্রেশন নম্বর')),
         const SizedBox(height: 8),
-        const Text('এটি স্থানীয় ডেমো আবেদন। কর্তৃপক্ষের যাচাই বা অনুমোদন নয়।', style: TextStyle(fontSize: 12)),
+        const Text('তথ্য প্রশাসকের পর্যালোচনার জন্য পাঠানো হবে। আবেদন করলেই যাচাইকৃত হওয়া যাবে না.', style: TextStyle(fontSize: 12)),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('আবেদন সংরক্ষণ')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('আবেদন পাঠান')),
       ],
     ));
     if (result == true) {
-      if (applicant.text.trim().isEmpty || !_validBangladeshPhone(phone.text) || license.text.trim().isEmpty || vehicleReg.text.trim().isEmpty) {
-        message('নাম, সঠিক মোবাইল, লাইসেন্স ও গাড়ির নম্বর পূরণ করুন।');
+      if (applicant.text.trim().isEmpty || license.text.trim().isEmpty || vehicleReg.text.trim().isEmpty) {
+        message('নাম, লাইসেন্স ও গাড়ির রেজিস্ট্রেশন নম্বর পূরণ করুন।');
       } else {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('garigo_driver_verification', jsonEncode({
-          'name': applicant.text.trim(), 'phone': phone.text.trim(),
-          'licenseNumber': license.text.trim(), 'vehicleRegistration': vehicleReg.text.trim(),
-          'status': 'পর্যালোচনার অপেক্ষায়',
-        }));
-        await prefs.setString('garigo_driver_verification_status', 'পর্যালোচনার অপেক্ষায়');
-        if (mounted) setState(() => verificationStatus = 'পর্যালোচনার অপেক্ষায়');
-        message('আবেদন এই ফোনে সংরক্ষিত হয়েছে। এখনো যাচাই হয়নি।');
+        try {
+          await repository.submitDriverVerification(name: applicant.text, licenseNumber: license.text, vehicleRegistration: vehicleReg.text);
+          if (mounted) { setState(() => verificationStatus = 'পর্যালোচনার অপেক্ষায়'); message('যাচাইয়ের আবেদন অনলাইনে পাঠানো হয়েছে।'); }
+        } catch (e) { if (mounted) message('আবেদন পাঠানো যায়নি: $e'); }
       }
     }
-    license.dispose();
-    vehicleReg.dispose();
-    applicant.dispose();
+    license.dispose(); vehicleReg.dispose(); applicant.dispose();
   }
+
+  Future<void> _rateDriver(Map<String, dynamic> booking) async {
+    int behavior = 5, safety = 5, trafficRules = 5;
+    final comment = TextEditingController();
+    final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('চালককে রেটিং দিন'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('${booking['from'] ?? ''} → ${booking['to'] ?? ''}'),
+          const SizedBox(height: 10),
+          _ratingPicker('আচরণ', behavior, (v) => setDialogState(() => behavior = v)),
+          _ratingPicker('নিরাপত্তা ও সতর্কতা', safety, (v) => setDialogState(() => safety = v)),
+          _ratingPicker('ট্রাফিক আইন মেনে চলা', trafficRules, (v) => setDialogState(() => trafficRules = v)),
+          TextField(controller: comment, maxLines: 2, decoration: const InputDecoration(labelText: 'মন্তব্য (ঐচ্ছিক)')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('পরে')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('রেটিং জমা দিন')),
+        ],
+      ),
+    ));
+    if (result == true) {
+      try {
+        await repository.submitDriverRating(
+          bookingId: booking['id'], driverId: booking['driverId'],
+          behavior: behavior, safety: safety, trafficRules: trafficRules,
+          comment: comment.text,
+        );
+        if (mounted) message('আপনার রেটিং জমা হয়েছে।');
+      } catch (e) { if (mounted) message('রেটিং জমা হয়নি: $e'); }
+    }
+    comment.dispose();
+  }
+
+  Widget _ratingPicker(String label, int value, ValueChanged<int> onChanged) => Row(
+    children: [
+      Expanded(child: Text(label)),
+      DropdownButton<int>(
+        value: value,
+        items: List.generate(5, (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1} / 5'))),
+        onChanged: (v) { if (v != null) onChanged(v); },
+      ),
+    ],
+  );
+
+  Future<void> _adminSetVerification(String uid, String status) async {
+    try {
+      await repository.setDriverVerificationStatus(uid, status);
+      if (mounted) message(status == 'approved' ? 'চালক যাচাই অনুমোদন হয়েছে।' : 'আবেদন প্রত্যাখ্যান হয়েছে।');
+    } catch (e) { if (mounted) message('আপডেট করা যায়নি: $e'); }
+  }
+
+  Future<void> _adminSetComplaint(String id, String status) async {
+    try {
+      await repository.setComplaintStatus(id, status);
+      if (mounted) message('অভিযোগের অবস্থা আপডেট হয়েছে।');
+    } catch (e) { if (mounted) message('অভিযোগ আপডেট হয়নি: $e'); }
+  }
+
+  Widget _adminPanel() => FutureBuilder<IdTokenResult>(
+    future: FirebaseAuth.instance.currentUser?.getIdTokenResult(true),
+    builder: (context, tokenSnapshot) {
+      final isAdmin = tokenSnapshot.data?.claims?['admin'] == true;
+      if (tokenSnapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator());
+      if (!isAdmin) return const SizedBox.shrink();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Divider(height: 32),
+        const Text('অ্যাডমিন প্যানেল', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('শুধু অনুমোদিত অ্যাডমিন অ্যাকাউন্টে এই অংশ দেখা যাবে।'),
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: repository.watchPendingVerifications(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Text('যাচাই আবেদন লোড হয়নি: ${snapshot.error}');
+            final items = snapshot.data ?? [];
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const ListTile(title: Text('চালক যাচাইয়ের অপেক্ষমাণ আবেদন')),
+              if (items.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('নতুন আবেদন নেই।')),
+              ...items.map((v) => Card(child: ListTile(
+                title: Text(v['name'] ?? 'নাম নেই'),
+                subtitle: Text('লাইসেন্স: ${v['licenseNumber'] ?? ''}\nগাড়ি: ${v['vehicleRegistration'] ?? ''}\nUID: ${v['id'] ?? ''}'),
+                isThreeLine: true,
+                trailing: Wrap(children: [
+                  IconButton(tooltip: 'অনুমোদন', icon: const Icon(Icons.verified, color: green), onPressed: () => _adminSetVerification(v['id'], 'approved')),
+                  IconButton(tooltip: 'প্রত্যাখ্যান', icon: const Icon(Icons.close, color: Colors.red), onPressed: () => _adminSetVerification(v['id'], 'rejected')),
+                ]),
+              ))),
+            ]);
+          },
+        ),
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: repository.watchOpenComplaints(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Text('অভিযোগ লোড হয়নি: ${snapshot.error}');
+            final items = snapshot.data ?? [];
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const ListTile(title: Text('খোলা অভিযোগ')),
+              if (items.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('খোলা অভিযোগ নেই।')),
+              ...items.map((v) => Card(child: ListTile(
+                title: Text(v['category'] ?? 'অভিযোগ'),
+                subtitle: Text(v['description'] ?? ''),
+                trailing: IconButton(tooltip: 'পর্যালোচিত', icon: const Icon(Icons.done_all, color: green), onPressed: () => _adminSetComplaint(v['id'], 'reviewed')),
+              ))),
+            ]);
+          },
+        ),
+      ]);
+    },
+  );
 
   bool _validBangladeshPhone(String value) {
     final number = value.trim();
@@ -373,7 +474,17 @@ class _GariGoHomeState extends State<GariGoHome> {
     const Divider(height: 28),
     const Text('চালক যাচাই', style: TextStyle(fontWeight: FontWeight.bold)),
     Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: green), title: const Text('চালক যাচাই আবেদন'), subtitle: Text('আবেদনের অবস্থা: $verificationStatus'), trailing: const Icon(Icons.chevron_right), onTap: _applyDriverVerification)),
+    if (online) StreamBuilder<Map<String, dynamic>?>(
+      stream: repository.watchMyVerification(),
+      builder: (context, snapshot) {
+        final status = snapshot.data?['status'];
+        if (status == null) return const SizedBox.shrink();
+        final label = status == 'approved' ? 'অনুমোদিত' : status == 'rejected' ? 'প্রত্যাখ্যাত' : 'পর্যালোচনার অপেক্ষায়';
+        return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('অনলাইন যাচাইয়ের অবস্থা: $label'));
+      },
+    ),
     const Text('লাইসেন্স ও গাড়ির কাগজপত্র প্রশাসনিকভাবে যাচাই না হওয়া পর্যন্ত চালক যাচাইকৃত হিসেবে দেখানো হবে না.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+    _adminPanel(),
   ]);
 
   Future<void> _setOnlineBookingStatus(String id, String status) async {
@@ -417,7 +528,7 @@ class _GariGoHomeState extends State<GariGoHome> {
           return Column(children: items.map((b) {
             final status = b['status'] ?? 'pending';
             final label = status == 'pending' ? 'অপেক্ষমাণ' : status == 'accepted' ? 'গৃহীত' : status == 'rejected' ? 'বাতিল' : status == 'completed' ? 'সম্পন্ন' : status == 'cancelled' ? 'আপনি বাতিল করেছেন' : status;
-            return ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from'] ?? ''} → ${b['to'] ?? ''}'), subtitle: Text('${b['vehicleType'] ?? ''} • ${b['date'] ?? ''}\nঅবস্থা: $label'), trailing: status == 'pending' ? TextButton(onPressed: () => _setOnlineBookingStatus(b['id'], 'cancelled'), child: const Text('বাতিল')) : null);
+            return ListTile(dense: true, leading: const Icon(Icons.pending_actions), title: Text('${b['from'] ?? ''} → ${b['to'] ?? ''}'), subtitle: Text('${b['vehicleType'] ?? ''} • ${b['date'] ?? ''}\nঅবস্থা: $label'), trailing: status == 'pending' ? TextButton(onPressed: () => _setOnlineBookingStatus(b['id'], 'cancelled'), child: const Text('বাতিল')) : status == 'completed' ? TextButton(onPressed: () => _rateDriver(b), child: const Text('রেটিং')) : null);
           }).toList());
         },
       ),

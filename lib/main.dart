@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'data/garigo_repository.dart';
 
+String? firebaseStartupError;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -18,8 +20,10 @@ Future<void> main() async {
     if (FirebaseAuth.instance.currentUser == null) {
       await FirebaseAuth.instance.signInAnonymously();
     }
-  } catch (_) {
-    // The app still opens; online actions report when the connection is unavailable.
+  } catch (e) {
+    // Keep the real Firebase error: a failed sign-in is not proof that the
+    // phone has no internet connection.
+    firebaseStartupError = e.toString();
   }
   runApp(const GariGoApp());
 }
@@ -152,7 +156,12 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> _applyDriverVerification() async {
-    if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
+    if (!online) {
+      message(firebaseStartupError == null
+          ? 'Firebase অ্যাকাউন্ট তৈরি হয়নি। অ্যাপটি বন্ধ করে আবার খুলুন।'
+          : 'Firebase চালু হয়নি: $firebaseStartupError');
+      return;
+    }
     final license = TextEditingController();
     final vehicleReg = TextEditingController();
     final applicant = TextEditingController(text: name.text);

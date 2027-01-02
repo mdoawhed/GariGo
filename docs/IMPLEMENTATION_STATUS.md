@@ -15,7 +15,7 @@ Last checked: 2 January 2027
 - Driver verification and payment records remain restricted; clients cannot mark a payment as paid.
 - These rules are source files only. They have NOT been deployed or tested against a live Firebase project or emulator.
 
-## Still required before real-world use
+## Phone OTP implementation started (2 January 2027)\n- Added Firebase Core and Firebase Auth Flutter dependencies.\n- Added a phone-number sign-in screen with Bangladesh number validation, SMS code sending, six-digit code verification, automatic verification callback and Firebase auth session gate.\n- The app intentionally blocks demo entry when Firebase is not configured; no fake OTP is accepted.\n- Real SMS delivery is NOT active yet because the owner Firebase project/app configuration, Phone provider enablement and Android app verification settings are not present in the repository.\n\n## Still required before real-world use
 1. Create/authorize the owner's Firebase project and register the Android application with the exact application ID.
 2. Configure Firebase Phone Authentication, Firestore, Android app verification and billing/quotas.
 3. Add generated Firebase client configuration and FlutterFire setup.

@@ -1,67 +1,137 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
-    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function hasOnlyAllowedKeys(data, keys) {
+      return data.keys().hasOnly(keys);
+    }
 
     match /users/{uid} {
-      allow create, read, update: if isOwner(uid) || isAdmin();
+      // Clients may create and edit only public profile fields. Privileged
+      // claims/roles are managed by trusted server code, never by the app.
+      allow create: if isOwner(uid)
+        && hasOnlyAllowedKeys(request.resource.data,
+          ['uid', 'name', 'phone', 'photoUrl', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid;
+
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'photoUrl', 'updatedAt']);
+
       allow delete: if isAdmin();
     }
 
     match /trips/{tripId} {
+      // Public discovery is intentional; do not put private identity documents
+      // or sensitive contact data in public trip documents.
       allow read: if true;
+
       allow create: if signedIn()
-        && request.resource.data.driverId == request.auth.uid;
-      allow update, delete: if signedIn()
+        && request.resource.data.driverId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.keys().hasOnly([
+          'driverId', 'from', 'to', 'date', 'vehicleType',
+          'availableSeats', 'price', 'notes', 'status',
+          'createdAt', 'updatedAt'
+        ]);
+
+      // A driver may edit their own listing but cannot transfer ownership.
+      allow update: if signedIn()
+        && resource.data.driverId == request.auth.uid
+        && request.resource.data.driverId == resource.data.driverId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'from', 'to', 'date', 'vehicleType', 'availableSeats',
+            'price', 'notes', 'status', 'updatedAt'
+          ]);
+
+      allow delete: if signedIn()
         && resource.data.driverId == request.auth.uid;
     }
 
     match /bookings/{bookingId} {
       allow create: if signedIn()
         && request.resource.data.passengerId == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'tripId', 'passengerId', 'driverId', 'from', 'to',
+          'date', 'vehicleType', 'status', 'createdAt', 'updatedAt'
+        ]);
+
       allow read: if signedIn()
         && (resource.data.passengerId == request.auth.uid
           || resource.data.driverId == request.auth.uid
           || isAdmin());
+
       allow update: if isAdmin()
         || (signedIn()
           && resource.data.driverId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt'])
           && request.resource.data.status in ['accepted', 'rejected', 'completed'])
         || (signedIn()
           && resource.data.passengerId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt'])
           && request.resource.data.status == 'cancelled');
+
       allow delete: if isAdmin();
     }
 
     match /driver_verifications/{uid} {
       allow create: if isOwner(uid)
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'phone', 'licenseNumber',
+          'vehicleRegistration', 'status', 'createdAt'
+        ]);
+
       allow read: if isOwner(uid) || isAdmin();
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow update, delete: if isAdmin();
     }
 
     match /payment_intents/{paymentId} {
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'initiated';
+        && request.resource.data.status == 'initiated'
+        && request.resource.data.keys().hasOnly([
+          'userId', 'bookingId', 'amount', 'currency',
+          'provider', 'status', 'createdAt'
+        ]);
+
       allow read: if isAdmin()
         || (signedIn() && resource.data.userId == request.auth.uid);
-      // Only trusted server/admin may confirm or change payment state.
+
+      // Payment confirmation is performed by trusted backend code.
       allow update, delete: if isAdmin();
     }
 
     match /complaints/{complaintId} {
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'userId', 'bookingId', 'category', 'description',
+          'status', 'createdAt'
+        ]);
+
       allow read: if isAdmin()
         || (signedIn() && resource.data.userId == request.auth.uid);
+
       allow update, delete: if isAdmin();
     }
   }

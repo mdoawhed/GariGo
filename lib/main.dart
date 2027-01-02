@@ -520,7 +520,7 @@ class _GariGoHomeState extends State<GariGoHome> {
                 _detailLine(Icons.event_seat_outlined, 'খালি আসন', (m['availableSeats'] ?? 0).toString()),
                 _detailLine(Icons.info_outline, 'ধরন', m['emptyReturn'] == true ? 'খালি ফেরত গাড়ি' : 'সাধারণ ট্রিপ'),
                 if ((m['notes'] ?? '').toString().isNotEmpty) _detailLine(Icons.notes, 'অতিরিক্ত তথ্য', m['notes'].toString()),
-                if (driverPhone.isNotEmpty) Align(
+                Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: () => requestBooking(Trip(

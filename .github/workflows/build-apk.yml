@@ -28,35 +28,29 @@ jobs:
           cp config/google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
-          settings_candidates = [Path('android/settings.gradle'), Path('android/settings.gradle.kts')]
-          settings = next((p for p in settings_candidates if p.exists()), None)
-          if settings is None:
-              raise SystemExit('Android settings.gradle was not generated')
-          s = settings.read_text()
-          if 'com.google.gms.google-services' not in s:
+          settings = next((p for p in [Path('android/settings.gradle.kts'), Path('android/settings.gradle')] if p.exists()), None)
+          app = next((p for p in [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')] if p.exists()), None)
+          if settings is None or app is None:
+              raise SystemExit('Generated Android Gradle files were not found')
+          kotlin = settings.name.endswith('.kts')
+          settings_text = settings.read_text()
+          if 'com.google.gms.google-services' not in settings_text:
               marker = 'plugins {'
-              pos = s.find(marker)
+              pos = settings_text.find(marker)
               if pos < 0:
-                  raise SystemExit('Could not find plugins block in settings.gradle')
-              insert_at = pos + len(marker)
-              line = '\\n    id "com.google.gms.google-services" version "4.4.2" apply false'
-              s = s[:insert_at] + line + s[insert_at:]
-              settings.write_text(s)
-          app = Path('android/app/build.gradle')
-          if not app.exists():
-              app = Path('android/app/build.gradle.kts')
-          if not app.exists():
-              raise SystemExit('Android app Gradle file was not generated')
-          s = app.read_text()
-          if 'com.google.gms.google-services' not in s:
+                  raise SystemExit('Settings plugins block not found')
+              statement = ('\\n    id("com.google.gms.google-services") version "4.4.2" apply false' if kotlin else '\\n    id "com.google.gms.google-services" version "4.4.2" apply false')
+              settings_text = settings_text[:pos + len(marker)] + statement + settings_text[pos + len(marker):]
+              settings.write_text(settings_text)
+          app_text = app.read_text()
+          if 'com.google.gms.google-services' not in app_text:
               marker = 'plugins {'
-              pos = s.find(marker)
+              pos = app_text.find(marker)
               if pos < 0:
-                  raise SystemExit('Could not find app plugins block')
-              insert_at = pos + len(marker)
-              line = '\\n    id "com.google.gms.google-services"'
-              s = s[:insert_at] + line + s[insert_at:]
-              app.write_text(s)
+                  raise SystemExit('App plugins block not found')
+              statement = ('\\n    id("com.google.gms.google-services")' if app.name.endswith('.kts') else '\\n    id "com.google.gms.google-services"')
+              app_text = app_text[:pos + len(marker)] + statement + app_text[pos + len(marker):]
+              app.write_text(app_text)
           PY
       - name: Add Android location permissions
         run: |

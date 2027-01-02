@@ -36,9 +36,10 @@ class GariGoApp extends StatelessWidget {
 class Trip {
   final String id, driverId, from, to, date, vehicle, phone, driver;
   final bool emptyReturn;
-  Trip({this.id = '', this.driverId = '', required this.from, required this.to, required this.date, required this.vehicle, required this.phone, required this.driver, this.emptyReturn = false});
+  final int seats;
+  Trip({this.id = '', this.driverId = '', required this.from, required this.to, required this.date, required this.vehicle, required this.phone, required this.driver, this.emptyReturn = false, this.seats = 0});
   Map<String, dynamic> toJson() => {'from': from, 'to': to, 'date': date, 'vehicle': vehicle, 'phone': phone, 'driver': driver, 'emptyReturn': emptyReturn};
-  factory Trip.fromJson(Map<String, dynamic> json) => Trip(id: json['id'] ?? '', driverId: json['driverId'] ?? '', from: json['from'] ?? '', to: json['to'] ?? '', date: json['date'] ?? '', vehicle: json['vehicleType'] ?? json['vehicle'] ?? '', phone: json['phone'] ?? '', driver: json['driverName'] ?? json['driver'] ?? 'চালক', emptyReturn: json['emptyReturn'] == true);
+  factory Trip.fromJson(Map<String, dynamic> json) => Trip(id: json['id'] ?? '', driverId: json['driverId'] ?? '', from: json['from'] ?? '', to: json['to'] ?? '', date: json['date'] ?? '', vehicle: json['vehicleType'] ?? json['vehicle'] ?? '', phone: json['phone'] ?? '', driver: json['driverName'] ?? json['driver'] ?? 'চালক', emptyReturn: json['emptyReturn'] == true, seats: (json['availableSeats'] as num?)?.toInt() ?? 0);
 }
 
 class GariGoHome extends StatefulWidget {
@@ -422,12 +423,12 @@ class _GariGoHomeState extends State<GariGoHome> {
           id: m['id'] ?? '', driverId: m['driverId'] ?? '',
           from: m['from'] ?? '', to: m['to'] ?? '', date: m['date'] ?? '',
           vehicle: m['vehicleType'] ?? '', phone: '', driver: 'GariGo চালক',
-          emptyReturn: m['emptyReturn'] == true,
+          emptyReturn: m['emptyReturn'] == true, seats: (m['availableSeats'] as num?)?.toInt() ?? 0,
         )).where((t) {
           final routeOk = !searchApplied || ((qFrom.isEmpty || t.from.toLowerCase().contains(qFrom)) && (qTo.isEmpty || t.to.toLowerCase().contains(qTo)));
           final dateOk = !searchApplied || qDate.isEmpty || t.date == qDate;
           final typeOk = vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType;
-          return routeOk && dateOk && typeOk;
+          return routeOk && dateOk && typeOk && t.seats > 0;
         }).toList();
         return ListView(padding: const EdgeInsets.all(16), children: [
           const Text('অনলাইনে পাওয়া গাড়ি', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
@@ -441,7 +442,7 @@ class _GariGoHomeState extends State<GariGoHome> {
             ListTile(
               leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)),
               title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
+              subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\nখালি আসন: ${t.seats}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
               isThreeLine: true,
               trailing: IconButton(tooltip: 'বুকিং অনুরোধ', icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t)),
             ),
@@ -490,6 +491,23 @@ class _GariGoHomeState extends State<GariGoHome> {
       },
     ),
     const Divider(height: 28),
+    const Text('আমার গাড়ির পোস্ট', style: TextStyle(fontWeight: FontWeight.bold)),
+    if (online) StreamBuilder<List<Map<String, dynamic>>>(
+      stream: repository.watchMyTrips(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Text('নিজের পোস্ট লোড হয়নি: ${snapshot.error}');
+        if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator());
+        final ownTrips = snapshot.data ?? [];
+        if (ownTrips.isEmpty) return const Padding(padding: EdgeInsets.all(8), child: Text('আপনার কোনো সক্রিয় পোস্ট নেই।'));
+        return Column(children: ownTrips.where((t) => t['status'] == 'active').map((t) => Card(child: ListTile(
+          title: Text('${t['from'] ?? ''} → ${t['to'] ?? ''}'),
+          subtitle: Text('${t['vehicleType'] ?? ''} • খালি আসন: ${t['availableSeats'] ?? 0}'),
+          trailing: IconButton(tooltip: 'পোস্ট বন্ধ করুন', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _cancelOnlineTrip(t['id'])),
+        ))).toList());
+      },
+    ),
+    if (!online) const Text('নিজের পোস্ট দেখতে OTP লগইন করুন।'),
+    const Divider(height: 28),
     const Text('চালক যাচাই', style: TextStyle(fontWeight: FontWeight.bold)),
     Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: green), title: const Text('চালক যাচাই আবেদন'), subtitle: Text('আবেদনের অবস্থা: $verificationStatus'), trailing: const Icon(Icons.chevron_right), onTap: _applyDriverVerification)),
     if (online) StreamBuilder<Map<String, dynamic>?>(
@@ -535,6 +553,11 @@ class _GariGoHomeState extends State<GariGoHome> {
       }
     }
     description.dispose();
+  }
+
+  Future<void> _cancelOnlineTrip(String id) async {
+    try { await repository.cancelTrip(id); if (mounted) message('গাড়ির পোস্ট বন্ধ করা হয়েছে।'); }
+    catch (e) { if (mounted) message('পোস্ট বন্ধ করা যায়নি: $e'); }
   }
 
   Future<void> _setOnlineBookingStatus(String id, String status) async {

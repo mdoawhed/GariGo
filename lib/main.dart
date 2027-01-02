@@ -325,7 +325,7 @@ class _GariGoHomeState extends State<GariGoHome> {
 
   @override
   void dispose() {
-    from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); tripPhone.dispose(); vehicle.dispose();
+    from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); vehicle.dispose();
     tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripPhone.dispose(); seats.dispose(); super.dispose();
   }
 

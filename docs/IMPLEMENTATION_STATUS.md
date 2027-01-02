@@ -1,44 +1,45 @@
 # GariGo implementation status
 
-Last checked: 2 January 2027
+Last updated: 2 January 2027
 
-## Current Android build
-- Flutter Android project and release APK workflow are present.
-- The previous GitHub Actions build (#32) completed successfully and produced a release APK artifact.
-- Existing screens are a local demonstration: search, sample return-trip listings, local trip posting, local booking requests, driver sample profiles, local driver-verification application, profile fields and device location lookup.
-- Local data uses SharedPreferences. It is not shared with other phones.
+## Product scope
+- One Android app with passenger and driver modes.
+- Green/white GariGo interface.
+- Bangladesh phone OTP sign-in.
+- Search and publish vehicle trips, including empty-return trips.
+- Passenger booking requests; driver accept/reject/complete; passenger cancellation and status view.
+- Driver verification application, driver ratings and complaint handling.
+- Owner-only admin moderation.
+- bKash is deliberately deferred and is not part of the current build scope.
 
-## Security preparation completed in repository
-- Firestore rules were tightened to prevent users from adding or changing privileged profile fields.
-- Trip owners cannot transfer a trip to another account by changing driverId.
-- Client updates to bookings are limited to allowed status changes.
-- Driver verification and payment records remain restricted; clients cannot mark a payment as paid.
-- These rules are source files only. They have NOT been deployed or tested against a live Firebase project or emulator.
+## Implemented in source
+- Flutter app and Firebase phone-auth gate.
+- Firestore repository methods for trip publishing/discovery, booking lifecycle, driver verification, ratings and complaints.
+- Main UI connected to Firestore for trip listing, trip publishing, booking requests and booking status.
+- Driver verification form submits to Firestore.
+- Completed passengers can submit a driver rating across behavior, safety and traffic-rule compliance.
+- Admin interface is gated by Firebase custom claim `admin: true`; it can approve/reject driver verification applications and moderate complaints.
+- Firestore security rules restrict privileged operations to trusted admin claims and validate booking/rating ownership.
+- Composite indexes configured for trip, booking, verification and complaint streams.
+- Trusted one-time owner claim script: `scripts/set_owner_admin.mjs`. It requires a service-account file kept outside this repository and the owner's Firebase Auth UID.
+- GitHub Actions currently runs Firestore rules tests and Flutter widget tests only. APK build/upload is intentionally disabled until the final release, as requested by the owner.
 
-## Phone OTP implementation started (2 January 2027)\n- Added Firebase Core and Firebase Auth Flutter dependencies.\n- Added a phone-number sign-in screen with Bangladesh number validation, SMS code sending, six-digit code verification, automatic verification callback and Firebase auth session gate.\n- The app intentionally blocks demo entry when Firebase is not configured; no fake OTP is accepted.\n- Real SMS delivery is NOT active yet because the owner Firebase project/app configuration, Phone provider enablement and Android app verification settings are not present in the repository.\n\n## Still required before real-world use
-1. Create/authorize the owner's Firebase project and register the Android application with the exact application ID.
-2. Configure Firebase Phone Authentication, Firestore, Android app verification and billing/quotas.
-3. Add generated Firebase client configuration and FlutterFire setup.
-4. Implement authenticated phone OTP sign-in, session restore, sign-out and account deletion.
-5. Replace local-only trip, booking, profile and verification persistence with Firestore repositories.
-6. Implement server-side validation and trusted admin custom claims; identify the owner's UID after sign-in.
-7. Build the owner admin interface for driver verification, reports and account moderation.
-8. Add driver rating and complaint workflows with abuse prevention.
-9. Integrate bKash only after merchant onboarding; create and verify payments on a trusted backend.
-10. Add push notifications, privacy/retention controls, emulator security tests and multi-device testing.
-11. Build and test a new release APK after the above integrations.
+## Important limitations / not yet verified
+- A successful GitHub build does not prove the live Firebase project is configured or the app works across two real phones.
+- Firestore rules and indexes are repository source and still need deployment to the owner's Firebase project.
+- Real SMS OTP, live Firestore read/write, and two-device booking flow must be tested against the actual Firebase project.
+- The owner admin claim must be provisioned after the owner's Firebase Auth UID is known. Never put service-account credentials in GitHub or chat.
+- Push notifications, trip seat-capacity transactions, server-side abuse/rate controls, driver contact privacy, and full account deletion/privacy lifecycle remain to be completed.
+- Driver verification is an admin review workflow; it is not an automatic government license validation.
+- The current trip form still needs final input refinements for seat count, price, and explicit empty-return choice.
+- bKash integration is intentionally postponed.
 
-## Owner actions that cannot safely be fabricated
-- Authorize access to an owner-controlled Firebase project or create one.
-- Complete bKash merchant onboarding directly with bKash.
-- Provide/confirm the Firebase account UID for the initial owner-admin claim after OTP sign-in is working.
+## Trusted owner admin provisioning
+1. The owner signs in to GariGo with their own phone OTP and obtains their Firebase Authentication UID from the Firebase Console.
+2. A trusted operator environment with Firebase Admin SDK installed sets `GOOGLE_APPLICATION_CREDENTIALS` to a private service-account JSON file outside the repository and `GARIGO_OWNER_UID` to that UID.
+3. Run `node scripts/set_owner_admin.mjs`.
+4. The owner signs out and signs in again so the new custom claim is refreshed.
+5. Never commit the service-account JSON file, private keys, OTPs or passwords.
 
-Never put OTPs, passwords, Firebase service-account private keys or bKash secrets in source control or chat.
-
-
-## Scope update (2 January 2027)
-- Owner decision: exclude bKash/payment from the app for now. No payment flow is in the active implementation scope.
-- Added the Cloud Firestore dependency and a repository/data layer for authenticated trip publishing, trip discovery, bookings, driver verification submissions, driver ratings and complaints.
-- Firestore rules now include public driver display profiles, empty-return trip metadata and completed-booking-linked driver ratings. Payment-intent rules and payment emulator test were removed.
-- Important: the visible Flutter screens are not yet migrated to this repository layer. They still use local sample data/SharedPreferences. The repository layer is a foundation, not a completed multi-user app.
-- Firestore rules are still not deployed to the live Firebase project. The app still needs owner-side Firebase setup verification, initial admin provisioning, UI integration, multi-device tests and production hardening.
+## Release policy
+Do not build or distribute intermediate APKs. Re-enable the release APK job only after the remaining implementation, security checks, live Firebase setup and multi-device acceptance tests are complete.

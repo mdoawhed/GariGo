@@ -66,6 +66,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool showSearchForm = false;
+  bool showAllTrips = false;
   bool driverMode = false;
   bool emptyReturnOnly = true;
   String locationLabel = 'লোকেশন এখনো নেওয়া হয়নি';
@@ -359,6 +360,7 @@ class _GariGoHomeState extends State<GariGoHome> {
       await repository.publishTrip(
         from: tripFrom.text, to: tripTo.text, date: tripDate.text,
         vehicleType: vehicle.text, availableSeats: seatCount, emptyReturn: emptyReturnOnly,
+        driverName: name.text.trim(), driverPhone: FirebaseAuth.instance.currentUser?.phoneNumber ?? phone.text.trim(),
       );
       if (!mounted) return;
       setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); seats.text = '4'; emptyReturnOnly = true; });
@@ -390,11 +392,11 @@ class _GariGoHomeState extends State<GariGoHome> {
         ]),
       ),
       body: tab == 0
-          ? (showSearchForm ? searchPage() : homePage())
+          ? (showSearchForm ? searchPage() : showAllTrips ? allTripsPage() : homePage())
           : IndexedStack(index: tab, children: [homePage(), returnPage(), driverPage(), postPage(), profilePage()]),
       bottomNavigationBar: tab == 0 ? null : NavigationBar(
         selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() { tab = v; if (v == 0) showSearchForm = false; }),
+        onDestinationSelected: (v) => setState(() { tab = v; if (v == 0) { showSearchForm = false; showAllTrips = false; } }),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'হোম'),
           NavigationDestination(icon: Icon(Icons.search), label: 'খালি গাড়ি'),
@@ -459,7 +461,15 @@ class _GariGoHomeState extends State<GariGoHome> {
             title: 'খালি গাড়ি খুঁজুন',
             subtitle: 'আপনার গন্তব্যের পথে কোন গাড়ি যাচ্ছে খুঁজে নিন',
             tag: 'যাত্রীদের জন্য',
-            onTap: () => setState(() { showSearchForm = true; }),
+            onTap: () => setState(() { showSearchForm = true; showAllTrips = false; }),
+          ),
+          const SizedBox(height: 15),
+          _homeActionCard(
+            icon: Icons.directions_car_filled_rounded,
+            title: 'খালি গাড়ির তালিকা',
+            subtitle: 'চালকদের পোস্ট করা সব সক্রিয় গাড়ির বিস্তারিত দেখুন',
+            tag: 'সব গাড়ি এক জায়গায়',
+            onTap: () => setState(() { showAllTrips = true; showSearchForm = false; }),
           ),
           const SizedBox(height: 25),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -470,6 +480,76 @@ class _GariGoHomeState extends State<GariGoHome> {
         ],
       ),
     ),
+  );
+
+
+  Widget allTripsPage() => StreamBuilder<List<Map<String, dynamic>>>(
+    stream: online ? repository.watchAvailableTrips() : null,
+    builder: (context, snapshot) {
+      final items = snapshot.data ?? [];
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          IconButton(onPressed: () => setState(() => showAllTrips = false), icon: const Icon(Icons.arrow_back)),
+          const Expanded(child: Text('খালি গাড়ির তালিকা', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold))),
+          IconButton(onPressed: () => setState(() {}), tooltip: 'রিফ্রেশ', icon: const Icon(Icons.refresh)),
+        ]),
+        const Text('চালকদের পোস্ট করা সব সক্রিয় গাড়ির তথ্য এখানে দেখা যাবে।'),
+        if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('সব গাড়ির তালিকা দেখতে OTP লগইন করুন।')),
+        if (snapshot.hasError) Text('ডেটা লোড হয়নি: ${snapshot.error}'),
+        if (online && snapshot.connectionState == ConnectionState.waiting) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+        if (online && !snapshot.hasError && snapshot.connectionState != ConnectionState.waiting && items.isEmpty)
+          const Padding(padding: EdgeInsets.all(24), child: Text('এখনো কোনো সক্রিয় গাড়ির পোস্ট নেই।')),
+        ...items.map((m) {
+          final driverName = (m['driverName'] ?? 'নাম দেওয়া হয়নি').toString();
+          final driverPhone = (m['driverPhone'] ?? '').toString();
+          return Card(
+            margin: const EdgeInsets.only(top: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const CircleAvatar(backgroundColor: Color(0xFFE8F5EC), child: Icon(Icons.directions_car, color: green)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${m['from'] ?? ''} → ${m['to'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                ]),
+                const Divider(),
+                _detailLine(Icons.directions_car_filled, 'গাড়ি', (m['vehicleType'] ?? 'উল্লেখ নেই').toString()),
+                _detailLine(Icons.person_outline, 'চালক', driverName),
+                _detailLine(Icons.phone_outlined, 'ফোন', driverPhone.isEmpty ? 'নম্বর পাওয়া যায়নি' : driverPhone),
+                _detailLine(Icons.calendar_month, 'যাত্রার সময়', (m['date'] ?? 'উল্লেখ নেই').toString()),
+                _detailLine(Icons.event_seat_outlined, 'খালি আসন', (m['availableSeats'] ?? 0).toString()),
+                _detailLine(Icons.info_outline, 'ধরন', m['emptyReturn'] == true ? 'খালি ফেরত গাড়ি' : 'সাধারণ ট্রিপ'),
+                if ((m['notes'] ?? '').toString().isNotEmpty) _detailLine(Icons.notes, 'অতিরিক্ত তথ্য', m['notes'].toString()),
+                if (driverPhone.isNotEmpty) Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => requestBooking(Trip(
+                      id: (m['id'] ?? '').toString(), driverId: (m['driverId'] ?? '').toString(),
+                      from: (m['from'] ?? '').toString(), to: (m['to'] ?? '').toString(),
+                      date: (m['date'] ?? '').toString(), vehicle: (m['vehicleType'] ?? '').toString(),
+                      phone: driverPhone, driver: driverName,
+                      emptyReturn: m['emptyReturn'] == true,
+                      seats: (m['availableSeats'] as num?)?.toInt() ?? 0,
+                    )),
+                    icon: const Icon(Icons.bookmark_add_outlined), label: const Text('বুকিং অনুরোধ'),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        }),
+      ]);
+    },
+  );
+
+  Widget _detailLine(IconData icon, String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(children: [
+      Icon(icon, size: 18, color: green),
+      const SizedBox(width: 8),
+      Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+      Expanded(child: Text(value)),
+    ]),
   );
 
   Widget _homeActionCard({

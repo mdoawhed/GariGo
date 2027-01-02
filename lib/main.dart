@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'data/garigo_repository.dart';
 import 'auth_gate.dart';
 
 Future<void> main() async {
@@ -32,10 +34,11 @@ class GariGoApp extends StatelessWidget {
 }
 
 class Trip {
-  final String from, to, date, vehicle, phone, driver;
-  Trip({required this.from, required this.to, required this.date, required this.vehicle, required this.phone, required this.driver});
-  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'date': date, 'vehicle': vehicle, 'phone': phone, 'driver': driver};
-  factory Trip.fromJson(Map<String, dynamic> json) => Trip(from: json['from'] ?? '', to: json['to'] ?? '', date: json['date'] ?? '', vehicle: json['vehicle'] ?? '', phone: json['phone'] ?? '', driver: json['driver'] ?? '');
+  final String id, driverId, from, to, date, vehicle, phone, driver;
+  final bool emptyReturn;
+  Trip({this.id = '', this.driverId = '', required this.from, required this.to, required this.date, required this.vehicle, required this.phone, required this.driver, this.emptyReturn = false});
+  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'date': date, 'vehicle': vehicle, 'phone': phone, 'driver': driver, 'emptyReturn': emptyReturn};
+  factory Trip.fromJson(Map<String, dynamic> json) => Trip(id: json['id'] ?? '', driverId: json['driverId'] ?? '', from: json['from'] ?? '', to: json['to'] ?? '', date: json['date'] ?? '', vehicle: json['vehicleType'] ?? json['vehicle'] ?? '', phone: json['phone'] ?? '', driver: json['driverName'] ?? json['driver'] ?? 'চালক', emptyReturn: json['emptyReturn'] == true);
 }
 
 class GariGoHome extends StatefulWidget {
@@ -46,6 +49,8 @@ class GariGoHome extends StatefulWidget {
 
 class _GariGoHomeState extends State<GariGoHome> {
   int tab = 0;
+  final GariGoRepository repository = GariGoRepository();
+  bool get online => FirebaseAuth.instance.currentUser != null;
   final from = TextEditingController(text: 'ময়মনসিংহ');
   final to = TextEditingController(text: 'ঢাকা');
   final date = TextEditingController();
@@ -217,41 +222,38 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> requestBooking(Trip trip) async {
+    if (!online) { message('প্রথমে OTP দিয়ে লগইন করুন।'); return; }
+    if (trip.id.isEmpty || trip.driverId.isEmpty) { message('এই নমুনা পোস্টে অনলাইন বুকিং সম্ভব নয়।'); return; }
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('বুকিংয়ের অনুরোধ'),
-      content: Text('রুট: ${trip.from} → ${trip.to}\nগাড়ি: ${trip.vehicle}\n\nএটি ডেমো অনুরোধ। বাস্তব বুকিং এখনো চালু হয়নি।'),
+      content: Text('রুট: ${trip.from} → ${trip.to}\nগাড়ি: ${trip.vehicle}\nচালককে বুকিং অনুরোধ পাঠাবেন?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ফিরে যান')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('অনুরোধ দিন')),
       ],
     ));
     if (ok == true && mounted) {
-      setState(() {
-        bookingRequests.insert(0, {
-          'from': trip.from, 'to': trip.to, 'date': trip.date,
-          'vehicle': trip.vehicle, 'driver': trip.driver,
-          'phone': trip.phone, 'status': 'অপেক্ষমাণ (এই ফোনে সংরক্ষিত)',
-        });
-      });
-      await _saveBookings();
-      message('বুকিং অনুরোধ এই ফোনে সংরক্ষণ হয়েছে; চালকের কাছে অনলাইনে যায়নি।');
+      try {
+        await repository.requestBooking(tripId: trip.id, driverId: trip.driverId, from: trip.from, to: trip.to, date: trip.date, vehicleType: trip.vehicle);
+        message('বুকিং অনুরোধ চালকের কাছে পাঠানো হয়েছে।');
+      } catch (e) { message('বুকিং পাঠানো যায়নি: $e'); }
     }
   }
 
-  void postTrip() {
-    if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || tripPhone.text.trim().isEmpty) {
-      message('কোথা থেকে, কোথায় এবং মোবাইল নম্বর লিখুন।'); return;
+  Future<void> postTrip() async {
+    if (!online) { message('প্রথমে OTP দিয়ে লগইন করুন।'); return; }
+    if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty) {
+      message('কোথা থেকে, কোথায়, তারিখ ও গাড়ির ধরন লিখুন।'); return;
     }
-    if (!_validBangladeshPhone(tripPhone.text)) {
-      message('সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।'); return;
-    }
-    setState(() {
-      trips.insert(0, Trip(from: tripFrom.text.trim(), to: tripTo.text.trim(), date: tripDate.text.isEmpty ? 'তারিখ দেওয়া হয়নি' : tripDate.text, vehicle: vehicle.text.isEmpty ? 'গাড়ি উল্লেখ নেই' : vehicle.text, phone: tripPhone.text.trim(), driver: 'আপনার পোস্ট'));
-      tab = 1;
-      tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear();
-    });
-    _saveTrips();
-    message('আপনার ট্রিপটি এই ফোনে সংরক্ষণ হয়েছে। অনলাইনে প্রকাশ এখনো চালু হয়নি।');
+    try {
+      await repository.publishTrip(
+        from: tripFrom.text, to: tripTo.text, date: tripDate.text,
+        vehicleType: vehicle.text, availableSeats: 4, emptyReturn: true,
+      );
+      if (!mounted) return;
+      setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); });
+      message('আপনার গাড়ির পোস্ট অনলাইনে প্রকাশ হয়েছে।');
+    } catch (e) { message('পোস্ট করা যায়নি: $e'); }
   }
 
   @override
@@ -304,21 +306,41 @@ class _GariGoHomeState extends State<GariGoHome> {
     final qFrom = from.text.trim().toLowerCase();
     final qTo = to.text.trim().toLowerCase();
     final qDate = date.text.trim();
-    final matches = trips.where((t) {
-      final routeOk = !searchApplied || ((qFrom.isEmpty || t.from.toLowerCase().contains(qFrom)) && (qTo.isEmpty || t.to.toLowerCase().contains(qTo)));
-      final dateOk = !searchApplied || qDate.isEmpty || t.date == qDate;
-      final typeOk = vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType;
-      return routeOk && dateOk && typeOk;
-    }).toList();
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('খালি ফেরত আসা গাড়ি', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-      const Text('ফেরার পথে থাকা গাড়ির পোস্ট দেখুন।'),
-      const SizedBox(height: 12),
-      if (matches.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('এই অনুসন্ধানে কোনো নমুনা পোস্ট নেই।')),
-      ...matches.map((t) => Card(child: ListTile(leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)), title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\nযোগাযোগ: ${t.phone}'), isThreeLine: true, trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (t.driver == 'আপনার পোস্ট') IconButton(tooltip: 'পোস্ট মুছুন', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _deleteOwnTrip(t)), IconButton(tooltip: 'বুকিং অনুরোধ', icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t))])))),
-      const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.add), label: const Text('নিজের গাড়ির পোস্ট দিন')),
-      const Text('দ্রষ্টব্য: এগুলো পরীক্ষার জন্য নমুনা/এই ডিভাইসে যোগ করা পোস্ট; অন্য ব্যবহারকারীর সঙ্গে এখনো শেয়ার হয় না।', style: TextStyle(fontSize: 12, color: Colors.black54)),
-    ]);
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: online ? repository.watchAvailableTrips() : null,
+      builder: (context, snapshot) {
+        final liveTrips = snapshot.data ?? [];
+        final matches = liveTrips.map((m) => Trip(
+          id: m['id'] ?? '', driverId: m['driverId'] ?? '',
+          from: m['from'] ?? '', to: m['to'] ?? '', date: m['date'] ?? '',
+          vehicle: m['vehicleType'] ?? '', phone: '', driver: 'GariGo চালক',
+          emptyReturn: m['emptyReturn'] == true,
+        )).where((t) {
+          final routeOk = !searchApplied || ((qFrom.isEmpty || t.from.toLowerCase().contains(qFrom)) && (qTo.isEmpty || t.to.toLowerCase().contains(qTo)));
+          final dateOk = !searchApplied || qDate.isEmpty || t.date == qDate;
+          final typeOk = vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType;
+          return routeOk && dateOk && typeOk;
+        }).toList();
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('অনলাইনে পাওয়া গাড়ি', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+          const Text('অন্য চালকদের প্রকাশ করা সক্রিয় ট্রিপ এখানে দেখা যাবে।'),
+          if (!online) const Padding(padding: EdgeInsets.all(12), child: Text('গাড়ি দেখতে OTP লগইন করুন।')),
+          if (snapshot.hasError) Text('ডেটা লোড হয়নি: ${snapshot.error}'),
+          if (snapshot.connectionState == ConnectionState.waiting && online) const Center(child: CircularProgressIndicator()),
+          if (online && !snapshot.hasError && snapshot.connectionState != ConnectionState.waiting && matches.isEmpty)
+            const Padding(padding: EdgeInsets.all(20), child: Text('এখনো কোনো অনলাইন গাড়ির পোস্ট নেই।')),
+          ...matches.map((t) => Card(child: ListTile(
+            leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)),
+            title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
+            isThreeLine: true,
+            trailing: IconButton(tooltip: 'বুকিং অনুরোধ', icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t)),
+          ))),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.add), label: const Text('নিজের গাড়ির পোস্ট দিন')),
+        ]);
+      },
+    );
   }
 
   Widget driverPage() => ListView(padding: const EdgeInsets.all(16), children: [

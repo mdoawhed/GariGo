@@ -19,7 +19,7 @@ void main() {
 
   testWidgets('GariGo opens the passenger home screen', (tester) async {
     useLargeTestViewport(tester);
-    await tester.pumpWidget(const GariGoApp());
+    await tester.pumpWidget(const GariGoHome());
     await tester.pumpAndSettle();
 
     expect(find.text('GariGo • গাড়ি খুঁজুন'), findsOneWidget);
@@ -30,7 +30,7 @@ void main() {
 
   testWidgets('GariGo navigation opens the trip posting screen', (tester) async {
     useLargeTestViewport(tester);
-    await tester.pumpWidget(const GariGoApp());
+    await tester.pumpWidget(const GariGoHome());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('পোস্ট').last);
@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('Location and driver verification controls are visible', (tester) async {
     useLargeTestViewport(tester);
-    await tester.pumpWidget(const GariGoApp());
+    await tester.pumpWidget(const GariGoHome());
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(

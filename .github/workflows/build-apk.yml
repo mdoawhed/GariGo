@@ -22,6 +22,42 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.garigo .
+      - name: Configure Firebase Android SDK
+        run: |
+          mkdir -p android/app
+          cp config/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          settings_candidates = [Path('android/settings.gradle'), Path('android/settings.gradle.kts')]
+          settings = next((p for p in settings_candidates if p.exists()), None)
+          if settings is None:
+              raise SystemExit('Android settings.gradle was not generated')
+          s = settings.read_text()
+          if 'com.google.gms.google-services' not in s:
+              marker = 'plugins {'
+              pos = s.find(marker)
+              if pos < 0:
+                  raise SystemExit('Could not find plugins block in settings.gradle')
+              insert_at = pos + len(marker)
+              line = '\\n    id "com.google.gms.google-services" version "4.4.2" apply false'
+              s = s[:insert_at] + line + s[insert_at:]
+              settings.write_text(s)
+          app = Path('android/app/build.gradle')
+          if not app.exists():
+              app = Path('android/app/build.gradle.kts')
+          if not app.exists():
+              raise SystemExit('Android app Gradle file was not generated')
+          s = app.read_text()
+          if 'com.google.gms.google-services' not in s:
+              marker = 'plugins {'
+              pos = s.find(marker)
+              if pos < 0:
+                  raise SystemExit('Could not find app plugins block')
+              insert_at = pos + len(marker)
+              line = '\\n    id "com.google.gms.google-services"'
+              s = s[:insert_at] + line + s[insert_at:]
+              app.write_text(s)
+          PY
       - name: Add Android location permissions
         run: |
           python3 - <<'PY'

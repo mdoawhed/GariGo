@@ -49,8 +49,8 @@ class GariGoHome extends StatefulWidget {
 
 class _GariGoHomeState extends State<GariGoHome> {
   int tab = 0;
-  final GariGoRepository repository = GariGoRepository();
-  bool get online => FirebaseAuth.instance.currentUser != null;
+  GariGoRepository get repository => GariGoRepository();
+  bool get online { try { return FirebaseAuth.instance.currentUser != null; } catch (_) { return false; } }
   final from = TextEditingController(text: 'ময়মনসিংহ');
   final to = TextEditingController(text: 'ঢাকা');
   final date = TextEditingController();

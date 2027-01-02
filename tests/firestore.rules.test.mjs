@@ -113,3 +113,58 @@ test("a driver cannot create a booking request for their own trip", async () => 
     date: "2027-01-03", vehicleType: "Car", status: "pending"
   }));
 });
+
+
+test("only an admin can approve a driver verification", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "driver_verifications/driver-9"), {
+      uid: "driver-9", status: "pending"
+    });
+  });
+  const regular = env.authenticatedContext("regular-user").firestore();
+  await assertFails(updateDoc(doc(regular, "driver_verifications/driver-9"), {
+    status: "approved", reviewedBy: "regular-user"
+  }));
+  const admin = env.authenticatedContext("owner-admin", { admin: true }).firestore();
+  await assertSucceeds(updateDoc(doc(admin, "driver_verifications/driver-9"), {
+    status: "approved", reviewedBy: "owner-admin"
+  }));
+});
+
+test("only an admin can moderate complaints", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "complaints/complaint-1"), {
+      userId: "passenger-10", category: "safety", description: "Test",
+      status: "open"
+    });
+  });
+  const regular = env.authenticatedContext("passenger-10").firestore();
+  await assertFails(updateDoc(doc(regular, "complaints/complaint-1"), {
+    status: "resolved", reviewedBy: "passenger-10"
+  }));
+  const admin = env.authenticatedContext("owner-admin", { admin: true }).firestore();
+  await assertSucceeds(updateDoc(doc(admin, "complaints/complaint-1"), {
+    status: "resolved", reviewedBy: "owner-admin"
+  }));
+});
+
+test("driver ratings can only be created by passenger after completed booking", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "bookings/completed-booking"), {
+      passengerId: "passenger-11", driverId: "driver-11", status: "completed"
+    });
+    await setDoc(doc(context.firestore(), "bookings/pending-booking"), {
+      passengerId: "passenger-11", driverId: "driver-11", status: "pending"
+    });
+  });
+  const db = env.authenticatedContext("passenger-11").firestore();
+  const rating = {
+    bookingId: "completed-booking", driverId: "driver-11",
+    reviewerId: "passenger-11", behavior: 5, safety: 4,
+    trafficRules: 5, comment: "ভালো", createdAt: new Date()
+  };
+  await assertSucceeds(setDoc(doc(db, "driver_ratings/completed-booking"), rating));
+  await assertFails(setDoc(doc(db, "driver_ratings/pending-booking"), {
+    ...rating, bookingId: "pending-booking"
+  }));
+});

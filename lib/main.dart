@@ -760,20 +760,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     } catch (e) { if (mounted) message('অবস্থা আপডেট হয়নি: $e'); }
   }
 
-  Widget postPage() => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('গাড়ির ট্রিপ পোস্ট করুন', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-    const Text('ফেরার পথে গাড়ি খালি থাকলে যাত্রার তথ্য দিন।'),
-    const SizedBox(height: 14),
-    TextField(controller: name, decoration: const InputDecoration(labelText: 'আপনার নাম (ঐচ্ছিক)', border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(controller: tripFrom, decoration: const InputDecoration(labelText: 'কোথা থেকে', border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(controller: tripTo, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(controller: tripDate, readOnly: true, onTap: () => pickDate(tripDate), decoration: const InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(controller: vehicle, decoration: const InputDecoration(labelText: 'গাড়ির ধরন (যেমন: হাইএস)', border: OutlineInputBorder())),
-    const SizedBox(height: 10), TextField(controller: seats, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'খালি আসন সংখ্যা (১–২০)', border: OutlineInputBorder())),
-    const SizedBox(height: 10), CheckboxListTile(contentPadding: EdgeInsets.zero, value: emptyReturnOnly, onChanged: (v) => setState(() => emptyReturnOnly = v ?? false), title: const Text('খালি ফেরত গাড়ি হিসেবে দেখান'), controlAffinity: ListTileControlAffinity.leading),
-    const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
-    const SizedBox(height: 8), const Text('পোস্ট প্রকাশের জন্য ইন্টারনেট সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),
-  ]);
+  Widget postPage() => const SizedBox.expand();
 
   Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
     const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 48)),

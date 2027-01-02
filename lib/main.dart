@@ -65,6 +65,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   final seats = TextEditingController(text: '4');
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
+  bool showSearchForm = false;
   bool driverMode = false;
   bool emptyReturnOnly = true;
   String locationLabel = 'লোকেশন এখনো নেওয়া হয়নি';
@@ -367,34 +368,146 @@ class _GariGoHomeState extends State<GariGoHome> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['গাড়ি খুঁজুন', 'ফেরত গাড়ি', 'ড্রাইভার', 'পোস্ট', 'প্রোফাইল'];
+    final titles = ['হোম', 'খালি গাড়ি', 'ড্রাইভার', 'গাড়ি যোগ করুন', 'প্রোফাইল'];
     return Scaffold(
       appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('GariGo • ${titles[tab]}', style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text(driverMode ? 'চালক মোড' : 'যাত্রী মোড', style: const TextStyle(fontSize: 11)),
-        ]),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(
-              onPressed: () async { setState(() { driverMode = !driverMode; tab = driverMode ? 3 : 0; }); final prefs = await SharedPreferences.getInstance(); await prefs.setBool('garigo_driver_mode', driverMode); },
-              icon: Icon(driverMode ? Icons.person_search : Icons.drive_eta, size: 18),
-              label: Text(driverMode ? 'যাত্রী' : 'চালক'),
-            ),
+        elevation: 0,
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+        titleSpacing: 18,
+        title: Row(children: [
+          Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.directions_car_filled_rounded, color: green, size: 25),
           ),
+          const SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('GariGo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21, letterSpacing: .3)),
+            Text(tab == 0 ? 'গাড়ি খুঁজুন, যাত্রা সহজ করুন।' : titles[tab],
+              style: const TextStyle(fontSize: 10, color: Colors.white70)),
+          ]),
+        ]),
+      ),
+      body: tab == 0
+          ? (showSearchForm ? searchPage() : homePage())
+          : IndexedStack(index: tab, children: [homePage(), returnPage(), driverPage(), postPage(), profilePage()]),
+      bottomNavigationBar: tab == 0 ? null : NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (v) => setState(() { tab = v; if (v == 0) showSearchForm = false; }),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'হোম'),
+          NavigationDestination(icon: Icon(Icons.search), label: 'খালি গাড়ি'),
+          NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'ড্রাইভার'),
+          NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'গাড়ি যোগ'),
+          NavigationDestination(icon: Icon(Icons.person_outline), label: 'প্রোফাইল'),
         ],
       ),
-      body: IndexedStack(index: tab, children: [searchPage(), returnPage(), driverPage(), postPage(), profilePage()]),
-      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v), destinations: const [
-        NavigationDestination(icon: Icon(Icons.search), label: 'খুঁজুন'),
-        NavigationDestination(icon: Icon(Icons.swap_horiz), label: 'ফেরত গাড়ি'),
-        NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'ড্রাইভার'),
-        NavigationDestination(icon: Icon(Icons.add_circle_outline), label: 'পোস্ট'),
-        NavigationDestination(icon: Icon(Icons.person_outline), label: 'প্রোফাইল'),
-      ]),
     );
   }
+
+  Widget homePage() => Container(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Color(0xFFEAF6EE), Color(0xFFF7FAF7), Colors.white],
+      ),
+    ),
+    child: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF16834A), Color(0xFF075D35)],
+              ),
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [BoxShadow(color: green.withOpacity(.20), blurRadius: 18, offset: const Offset(0, 8))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(color: Colors.white.withOpacity(.16), borderRadius: BorderRadius.circular(30)),
+                child: const Text('সহজ যাত্রার বিশ্বস্ত সঙ্গী', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 17),
+              const Text('আপনার যাত্রা\nহোক আরও সহজ!', style: TextStyle(color: Colors.white, fontSize: 27, height: 1.25, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 9),
+              const Text('গাড়ি খুঁজুন অথবা আপনার গাড়ি যুক্ত করুন এক জায়গায়।', style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5)),
+              const SizedBox(height: 12),
+              const Align(alignment: Alignment.centerRight, child: Icon(Icons.directions_car_filled_rounded, color: Colors.white24, size: 62)),
+            ]),
+          ),
+          const SizedBox(height: 28),
+          const Text('আপনি কী করতে চান?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF173B28))),
+          const SizedBox(height: 6),
+          const Text('নিচের একটি অপশন বেছে নিন', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          const SizedBox(height: 17),
+          _homeActionCard(
+            icon: Icons.add_road_rounded,
+            title: 'গাড়ি যোগ করুন',
+            subtitle: 'আপনার গাড়ির তথ্য ও যাত্রার রুট পোস্ট করুন',
+            tag: 'চালকদের জন্য',
+            onTap: () => setState(() { tab = 3; showSearchForm = false; }),
+          ),
+          const SizedBox(height: 15),
+          _homeActionCard(
+            icon: Icons.travel_explore_rounded,
+            title: 'খালি গাড়ি খুঁজুন',
+            subtitle: 'আপনার গন্তব্যের পথে কোন গাড়ি যাচ্ছে খুঁজে নিন',
+            tag: 'যাত্রীদের জন্য',
+            onTap: () => setState(() { showSearchForm = true; }),
+          ),
+          const SizedBox(height: 25),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.verified_user_outlined, size: 15, color: green.withOpacity(.8)),
+            const SizedBox(width: 6),
+            const Text('সহজ • নিরাপদ • সুবিধাজনক', style: TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w500)),
+          ]),
+        ],
+      ),
+    ),
+  );
+
+  Widget _homeActionCard({
+    required IconData icon, required String title, required String subtitle,
+    required String tag, required VoidCallback onTap,
+  }) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(22),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFDCEBE0)),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Row(children: [
+          Container(
+            width: 58, height: 58,
+            decoration: BoxDecoration(color: const Color(0xFFE8F5EC), borderRadius: BorderRadius.circular(18)),
+            child: Icon(icon, color: green, size: 31),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tag, style: const TextStyle(fontSize: 10, color: green, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(title, style: const TextStyle(fontSize: 17, color: Color(0xFF173B28), fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.black54, height: 1.4)),
+          ])),
+          const SizedBox(width: 5),
+          const Icon(Icons.arrow_forward_ios_rounded, size: 17, color: green),
+        ]),
+      ),
+    ),
+  );
 
   Widget searchPage() => ListView(padding: const EdgeInsets.all(16), children: [
     Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(20)), child: const Text('আপনার যাত্রা শুরু হোক সহজে\nবিশ্বস্ত গাড়ি ও ড্রাইভার খুঁজুন এক জায়গায়।', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))),

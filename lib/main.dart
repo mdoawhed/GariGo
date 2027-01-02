@@ -348,10 +348,13 @@ class _GariGoHomeState extends State<GariGoHome> {
     if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty) {
       message('কোথা থেকে, কোথায়, তারিখ ও গাড়ির ধরন লিখুন।'); return;
     }
+    final seatCount = int.tryParse(seats.text.trim());
+    if (seatCount == null || seatCount < 1 || seatCount > 20) { message('আসন সংখ্যা ১ থেকে ২০-এর মধ্যে দিন।'); return; }
     try {
+      if (name.text.trim().isNotEmpty) await repository.saveProfile(name: name.text);
       await repository.publishTrip(
         from: tripFrom.text, to: tripTo.text, date: tripDate.text,
-        vehicleType: vehicle.text, availableSeats: int.parse(seats.text.trim()), emptyReturn: emptyReturnOnly,
+        vehicleType: vehicle.text, availableSeats: seatCount, emptyReturn: emptyReturnOnly,
       );
       if (!mounted) return;
       setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); seats.text = '4'; emptyReturnOnly = true; });

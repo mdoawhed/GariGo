@@ -8,10 +8,8 @@ import 'data/garigo_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  var firebaseReady = false;
   try {
     await Firebase.initializeApp();
-    firebaseReady = true;
     // Keep Firebase UID-based Firestore ownership without showing an OTP screen.
     if (FirebaseAuth.instance.currentUser == null) {
       await FirebaseAuth.instance.signInAnonymously();

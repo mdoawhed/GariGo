@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'data/garigo_repository.dart';
 
 Future<void> main() async {
@@ -63,6 +66,8 @@ class _GariGoHomeState extends State<GariGoHome> {
   final tripDate = TextEditingController();
   final tripPhone = TextEditingController();
   final seats = TextEditingController(text: '4');
+  File? selectedVehicleImage;
+  bool uploadingTrip = false;
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool showSearchForm = false;
@@ -348,24 +353,76 @@ class _GariGoHomeState extends State<GariGoHome> {
     }
   }
 
+  Future<void> _pickVehicleImage() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 78,
+        maxWidth: 1400,
+      );
+      if (picked != null && mounted) {
+        final file = File(picked.path);
+        if (await file.length() > 5 * 1024 * 1024) {
+          message('ছবির সাইজ ৫ এমবির কম হতে হবে।');
+          return;
+        }
+        setState(() => selectedVehicleImage = file);
+      }
+    } catch (e) {
+      if (mounted) message('ছবি নির্বাচন করা যায়নি: $e');
+    }
+  }
+
   Future<void> postTrip() async {
     if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
-    if (tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty || vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty) {
-      message('কোথা থেকে, কোথায়, তারিখ ও গাড়ির ধরন লিখুন।'); return;
+    if (name.text.trim().isEmpty || tripFrom.text.trim().isEmpty ||
+        tripTo.text.trim().isEmpty || vehicle.text.trim().isEmpty ||
+        tripDate.text.trim().isEmpty) {
+      message('চালকের নাম, রুট, তারিখ ও গাড়ির নাম/মডেল পূরণ করুন।');
+      return;
     }
-    final seatCount = int.tryParse(seats.text.trim());
-    if (seatCount == null || seatCount < 1 || seatCount > 20) { message('আসন সংখ্যা ১ থেকে ২০-এর মধ্যে দিন।'); return; }
+    setState(() => uploadingTrip = true);
+    String? photoUrl;
     try {
-      if (name.text.trim().isNotEmpty) await repository.saveProfile(name: name.text);
+      if (selectedVehicleImage != null) {
+        final uid = FirebaseAuth.instance.currentUser!.uid;
+        final ref = FirebaseStorage.instance.ref().child(
+          'trip_photos/$uid/${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
+        final upload = await ref.putFile(
+          selectedVehicleImage!,
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
+        photoUrl = await upload.ref.getDownloadURL();
+      }
+      await repository.saveProfile(name: name.text);
       await repository.publishTrip(
-        from: tripFrom.text, to: tripTo.text, date: tripDate.text,
-        vehicleType: vehicle.text, availableSeats: seatCount, emptyReturn: emptyReturnOnly,
-        driverName: name.text.trim(), driverPhone: FirebaseAuth.instance.currentUser?.phoneNumber ?? phone.text.trim(),
+        from: tripFrom.text,
+        to: tripTo.text,
+        date: tripDate.text,
+        vehicleType: vehicle.text,
+        availableSeats: 4,
+        emptyReturn: true,
+        driverName: name.text.trim(),
+        driverPhone: phone.text.trim(),
+        photoUrl: photoUrl,
       );
       if (!mounted) return;
-      setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); seats.text = '4'; emptyReturnOnly = true; });
-      message('আপনার গাড়ির পোস্ট অনলাইনে প্রকাশ হয়েছে।');
-    } catch (e) { message('পোস্ট করা যায়নি: $e'); }
+      setState(() {
+        tab = 0;
+        showAllTrips = true;
+        tripFrom.clear();
+        tripTo.clear();
+        tripDate.clear();
+        vehicle.clear();
+        selectedVehicleImage = null;
+      });
+      message('গাড়ির তথ্য খালি গাড়ির তালিকায় প্রকাশ হয়েছে।');
+    } catch (e) {
+      if (mounted) message('গাড়ি যোগ করা যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => uploadingTrip = false);
+    }
   }
 
   @override
@@ -760,7 +817,118 @@ class _GariGoHomeState extends State<GariGoHome> {
     } catch (e) { if (mounted) message('অবস্থা আপডেট হয়নি: $e'); }
   }
 
-  Widget postPage() => const SizedBox.expand();
+  Widget postPage() => ListView(
+    padding: const EdgeInsets.all(18),
+    children: [
+      const Text('গাড়ি যোগ করুন', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF173B28))),
+      const SizedBox(height: 6),
+      const Text('আপনার খালি গাড়ির তথ্য দিন। প্রকাশ করলে খালি গাড়ির তালিকায় দেখা যাবে।', style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 20),
+      _formField(
+        controller: name,
+        label: 'চালকের নাম',
+        hint: 'আপনার পুরো নাম লিখুন',
+        icon: Icons.person_outline,
+      ),
+      const SizedBox(height: 13),
+      _formField(
+        controller: tripFrom,
+        label: 'কোথা থেকে খালি আসবে',
+        hint: 'যেমন: ঢাকা',
+        icon: Icons.trip_origin,
+      ),
+      const SizedBox(height: 13),
+      _formField(
+        controller: tripTo,
+        label: 'কোথায় আসবে',
+        hint: 'যেমন: গফরগাঁও',
+        icon: Icons.location_on_outlined,
+      ),
+      const SizedBox(height: 13),
+      TextField(
+        controller: tripDate,
+        readOnly: true,
+        onTap: () => pickDate(tripDate),
+        decoration: const InputDecoration(
+          labelText: 'কত তারিখে গাড়ি খালি আসবে',
+          hintText: 'তারিখ নির্বাচন করুন',
+          prefixIcon: Icon(Icons.calendar_month),
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 13),
+      _formField(
+        controller: vehicle,
+        label: 'গাড়ির নাম ও মডেল',
+        hint: 'যেমন: Toyota Hiace 2018',
+        icon: Icons.directions_car_outlined,
+      ),
+      const SizedBox(height: 17),
+      const Text('গাড়ির ছবি (ঐচ্ছিক)', style: TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      InkWell(
+        onTap: _pickVehicleImage,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 150,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF5ED),
+            border: Border.all(color: const Color(0xFFB8D9C2)),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: selectedVehicleImage == null
+              ? const Center(child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_a_photo_outlined, size: 34, color: green),
+                    SizedBox(height: 7),
+                    Text('গাড়ির ছবি যোগ করুন'),
+                    Text('ছবি না দিলেও গাড়ি যোগ করা যাবে', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                  ],
+                ))
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: Stack(fit: StackFit.expand, children: [
+                    Image.file(selectedVehicleImage!, fit: BoxFit.cover),
+                    Positioned(
+                      top: 6, right: 6,
+                      child: IconButton.filled(
+                        onPressed: () => setState(() => selectedVehicleImage = null),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
+                  ]),
+                ),
+        ),
+      ),
+      const SizedBox(height: 22),
+      FilledButton.icon(
+        onPressed: uploadingTrip ? null : postTrip,
+        icon: uploadingTrip
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : const Icon(Icons.publish),
+        label: Text(uploadingTrip ? 'প্রকাশ হচ্ছে...' : 'গাড়ি যোগ করুন'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      ),
+      const SizedBox(height: 8),
+      const Text('তথ্য প্রকাশের পর অন্য ব্যবহারকারীরা খালি গাড়ির তালিকায় দেখতে পারবেন।', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+    ],
+  );
+
+  Widget _formField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+  }) => TextField(
+    controller: controller,
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon),
+      border: const OutlineInputBorder(),
+    ),
+  );
 
   Widget profilePage() => ListView(padding: const EdgeInsets.all(16), children: [
     const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 48)),

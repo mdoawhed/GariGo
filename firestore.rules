@@ -72,7 +72,12 @@ service cloud.firestore {
     match /bookings/{bookingId} {
       allow create: if signedIn()
         && request.resource.data.passengerId == request.auth.uid
+        && request.resource.data.driverId != request.auth.uid
         && request.resource.data.status == 'pending'
+        && request.resource.data.tripId is string
+        && exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
+        && get(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.status == 'active'
+        && get(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.driverId == request.resource.data.driverId
         && request.resource.data.keys().hasOnly([
           'tripId', 'passengerId', 'driverId', 'from', 'to',
           'date', 'vehicleType', 'status', 'createdAt', 'updatedAt'

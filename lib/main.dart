@@ -829,7 +829,7 @@ class _GariGoHomeState extends State<GariGoHome> {
         if (ownTrips.isEmpty) return const Padding(padding: EdgeInsets.all(8), child: Text('আপনার কোনো সক্রিয় পোস্ট নেই।'));
         return Column(children: ownTrips.where((t) => t['status'] == 'active').map((t) => Card(child: ListTile(
           title: Text('${t['from'] ?? ''} → ${t['to'] ?? ''}'),
-          subtitle: Text('${t['vehicleType'] ?? ''} • খালি আসন: ${t['availableSeats'] ?? 0}'),
+          subtitle: Text('${t['vehicleType'] ?? ''} • খালি আসন: ${t['availableSeats'] ?? 0}\nতারিখ: ${t['date'] ?? ''} • সময়: ${t['availabilityTime'] ?? 'দেওয়া হয়নি'}'),
           trailing: Wrap(spacing: 0, children: [
             IconButton(tooltip: 'সম্পাদনা', icon: const Icon(Icons.edit_outlined, color: green), onPressed: () => _editOnlineTrip(t)),
             IconButton(tooltip: 'পোস্ট বন্ধ করুন', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _cancelOnlineTrip(t['id'])),
@@ -1002,8 +1002,11 @@ class _GariGoHomeState extends State<GariGoHome> {
             border: Border.all(color: const Color(0xFFB8D9C2)),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: selectedVehicleImage == null
-              ? const Center(child: Column(
+          child: selectedVehicleImage != null
+              ? ClipRRect(borderRadius: BorderRadius.circular(13), child: Stack(fit: StackFit.expand, children: [Image.file(selectedVehicleImage!, fit: BoxFit.cover), Positioned(top: 6, right: 6, child: IconButton.filled(onPressed: () => setState(() => selectedVehicleImage = null), icon: const Icon(Icons.close)))]))
+              : (editingPhotoUrl != null && editingPhotoUrl!.isNotEmpty)
+                  ? ClipRRect(borderRadius: BorderRadius.circular(13), child: Image.network(editingPhotoUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Text('আগের ছবিটি লোড হয়নি'))))
+                  : const Center(child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.add_a_photo_outlined, size: 34, color: green),
@@ -1012,19 +1015,7 @@ class _GariGoHomeState extends State<GariGoHome> {
                     Text('ছবি না দিলেও গাড়ি যোগ করা যাবে', style: TextStyle(fontSize: 11, color: Colors.black54)),
                   ],
                 ))
-              : ClipRRect(
-                  borderRadius: BorderRadius.circular(13),
-                  child: Stack(fit: StackFit.expand, children: [
-                    Image.file(selectedVehicleImage!, fit: BoxFit.cover),
-                    Positioned(
-                      top: 6, right: 6,
-                      child: IconButton.filled(
-                        onPressed: () => setState(() => selectedVehicleImage = null),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ]),
-                ),
+              ,
         ),
       ),
       const SizedBox(height: 22),

@@ -17,48 +17,38 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('GariGo opens the passenger home screen', (tester) async {
+  testWidgets('GariGo opens the redesigned home with three main actions', (tester) async {
     useLargeTestViewport(tester);
     await tester.pumpWidget(const MaterialApp(home: GariGoHome()));
     await tester.pumpAndSettle();
 
-    expect(find.text('GariGo • গাড়ি খুঁজুন'), findsOneWidget);
-    expect(find.text('কোথায় যেতে চান?'), findsOneWidget);
-    expect(find.text('কোথা থেকে'), findsOneWidget);
-    expect(find.text('কোথায় যাবেন'), findsOneWidget);
+    expect(find.text('GariGo'), findsOneWidget);
+    expect(find.text('আপনি কী করতে চান?'), findsOneWidget);
+    expect(find.text('গাড়ি যোগ করুন'), findsOneWidget);
+    expect(find.text('খালি গাড়ি খুঁজুন'), findsOneWidget);
+    expect(find.text('খালি গাড়ির তালিকা'), findsOneWidget);
   });
 
-  testWidgets('GariGo navigation opens the trip posting screen', (tester) async {
+  testWidgets('All active cars option opens the list screen', (tester) async {
     useLargeTestViewport(tester);
     await tester.pumpWidget(const MaterialApp(home: GariGoHome()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('পোস্ট').last);
+    await tester.tap(find.text('খালি গাড়ির তালিকা'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('খালি গাড়ির তালিকা'), findsOneWidget);
+    expect(find.text('সব গাড়ির তালিকা দেখতে OTP লগইন করুন।'), findsOneWidget);
+  });
+
+  testWidgets('Driver posting option opens the trip posting screen', (tester) async {
+    useLargeTestViewport(tester);
+    await tester.pumpWidget(const MaterialApp(home: GariGoHome()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('গাড়ি যোগ করুন').first);
     await tester.pumpAndSettle();
 
     expect(find.text('গাড়ির ট্রিপ পোস্ট করুন'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('পোস্ট প্রকাশ করুন'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('পোস্ট প্রকাশ করুন'), findsOneWidget);
-  });
-
-  testWidgets('Location and driver verification controls are visible', (tester) async {
-    useLargeTestViewport(tester);
-    await tester.pumpWidget(const MaterialApp(home: GariGoHome()));
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text('আমার বর্তমান লোকেশন নিন'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('আমার বর্তমান লোকেশন নিন'), findsOneWidget);
-
-    await tester.tap(find.text('ড্রাইভার').last);
-    await tester.pumpAndSettle();
-    expect(find.text('চালক যাচাই'), findsOneWidget);
   });
 }

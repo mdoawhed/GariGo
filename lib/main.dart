@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'data/garigo_repository.dart';
 
 Future<void> main() async {
@@ -113,6 +114,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     setState(() {
       name.text = prefs.getString('garigo_name') ?? '';
       phone.text = prefs.getString('garigo_phone') ?? '';
+      tripPhone.text = phone.text;
       driverMode = prefs.getBool('garigo_driver_mode') ?? false;
       verificationStatus = prefs.getString('garigo_driver_verification_status') ?? 'আবেদন করা হয়নি';
     });
@@ -323,7 +325,7 @@ class _GariGoHomeState extends State<GariGoHome> {
 
   @override
   void dispose() {
-    from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); vehicle.dispose();
+    from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); tripPhone.dispose(); vehicle.dispose();
     tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripPhone.dispose(); seats.dispose(); super.dispose();
   }
 
@@ -375,10 +377,10 @@ class _GariGoHomeState extends State<GariGoHome> {
 
   Future<void> postTrip() async {
     if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
-    if (name.text.trim().isEmpty || tripFrom.text.trim().isEmpty ||
-        tripTo.text.trim().isEmpty || vehicle.text.trim().isEmpty ||
-        tripDate.text.trim().isEmpty) {
-      message('চালকের নাম, রুট, তারিখ ও গাড়ির নাম/মডেল পূরণ করুন।');
+    if (name.text.trim().isEmpty || !_validBangladeshPhone(tripPhone.text) ||
+        tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty ||
+        vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty) {
+      message('চালকের নাম, সঠিক ১১ সংখ্যার মোবাইল নম্বর, রুট, তারিখ ও গাড়ির মডেল পূরণ করুন।');
       return;
     }
     setState(() => uploadingTrip = true);
@@ -395,7 +397,7 @@ class _GariGoHomeState extends State<GariGoHome> {
         );
         photoUrl = await upload.ref.getDownloadURL();
       }
-      await repository.saveProfile(name: name.text);
+      await repository.saveProfile(name: name.text, phone: tripPhone.text.trim());
       await repository.publishTrip(
         from: tripFrom.text,
         to: tripTo.text,
@@ -404,7 +406,7 @@ class _GariGoHomeState extends State<GariGoHome> {
         availableSeats: 4,
         emptyReturn: true,
         driverName: name.text.trim(),
-        driverPhone: phone.text.trim(),
+        driverPhone: tripPhone.text.trim(),
         photoUrl: photoUrl,
       );
       if (!mounted) return;
@@ -414,6 +416,7 @@ class _GariGoHomeState extends State<GariGoHome> {
         tripFrom.clear();
         tripTo.clear();
         tripDate.clear();
+        tripPhone.clear();
         vehicle.clear();
         selectedVehicleImage = null;
       });
@@ -578,7 +581,7 @@ class _GariGoHomeState extends State<GariGoHome> {
                 const Divider(),
                 _detailLine(Icons.directions_car_filled, 'গাড়ি', (m['vehicleType'] ?? 'উল্লেখ নেই').toString()),
                 _detailLine(Icons.person_outline, 'চালক', driverName),
-                _detailLine(Icons.phone_outlined, 'ফোন', driverPhone.isEmpty ? 'নম্বর পাওয়া যায়নি' : driverPhone),
+                _detailLine(Icons.phone_outlined, 'মোবাইল নম্বর', driverPhone.isEmpty ? 'নম্বর পাওয়া যায়নি' : driverPhone),
                 _detailLine(Icons.calendar_month, 'যাত্রার সময়', (m['date'] ?? 'উল্লেখ নেই').toString()),
                 _detailLine(Icons.event_seat_outlined, 'খালি আসন', (m['availableSeats'] ?? 0).toString()),
                 _detailLine(Icons.info_outline, 'ধরন', m['emptyReturn'] == true ? 'খালি ফেরত গাড়ি' : 'সাধারণ ট্রিপ'),
@@ -844,6 +847,14 @@ class _GariGoHomeState extends State<GariGoHome> {
       ),
       const SizedBox(height: 13),
       _formField(
+        controller: tripPhone,
+        label: 'চালকের মোবাইল নম্বর',
+        hint: 'যেমন: 01XXXXXXXXX',
+        icon: Icons.phone_outlined,
+        keyboardType: TextInputType.phone,
+      ),
+      const SizedBox(height: 13),
+      _formField(
         controller: tripFrom,
         label: 'কোথা থেকে খালি আসবে',
         hint: 'যেমন: ঢাকা',
@@ -932,7 +943,9 @@ class _GariGoHomeState extends State<GariGoHome> {
     required String label,
     required String hint,
     required IconData icon,
+    TextInputType? keyboardType,
   }) => TextField(
+    keyboardType: keyboardType,
     controller: controller,
     decoration: InputDecoration(
       labelText: label,

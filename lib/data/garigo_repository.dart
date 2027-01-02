@@ -42,12 +42,16 @@ class GariGoRepository {
     required String vehicleType,
     required int availableSeats,
     required bool emptyReturn,
+    String? driverName,
+    String? driverPhone,
     int? price,
     String? notes,
   }) async {
     final id = uid;
     final ref = await _db.collection('trips').add({
       'driverId': id,
+      'driverName': (driverName ?? '').trim(),
+      'driverPhone': (driverPhone ?? '').trim(),
       'from': from.trim(),
       'to': to.trim(),
       'date': date,

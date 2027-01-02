@@ -408,7 +408,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 8), OutlinedButton.icon(onPressed: _clearSearch, icon: const Icon(Icons.clear_all), label: const Text('অনুসন্ধান মুছুন')),
     const SizedBox(height: 8), OutlinedButton.icon(onPressed: _getCurrentLocation, icon: const Icon(Icons.my_location), label: const Text('আমার বর্তমান লোকেশন নিন')),
     Text(locationLabel, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-    const SizedBox(height: 8), const Text('নিচের তালিকাটি নমুনা তথ্য; এখনো বাস্তব বুকিং বা অনলাইন গাড়ির ডেটা যুক্ত হয়নি।', style: TextStyle(color: Colors.black54, fontSize: 12)),
+    const SizedBox(height: 8), const Text('সক্রিয় অনলাইন ট্রিপ দেখতে OTP লগইন করুন।', style: TextStyle(color: Colors.black54, fontSize: 12)),
   ]);
 
   Widget returnPage() {

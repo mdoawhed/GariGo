@@ -143,7 +143,7 @@ class GariGoRepository {
     });
   }
 
-  Future<void> saveProfile({required String name}) async {
+  Future<void> saveProfile({required String name, String? phone}) async {
     final user = _auth.currentUser;
     if (user == null) throw StateError('লগইন প্রয়োজন।');
     final profileRef = _db.collection('users').doc(user.uid);
@@ -151,13 +151,14 @@ class GariGoRepository {
     await profileRef.set({
       'uid': user.uid,
       'name': name.trim(),
-      'phone': user.phoneNumber ?? '',
+      'phone': (phone ?? user.phoneNumber ?? '').trim(),
       'updatedAt': FieldValue.serverTimestamp(),
       if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     await _db.collection('driver_public_profiles').doc(user.uid).set({
       'uid': user.uid,
       'name': name.trim(),
+      'phone': (phone ?? user.phoneNumber ?? '').trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

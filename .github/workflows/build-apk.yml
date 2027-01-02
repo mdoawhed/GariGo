@@ -1,4 +1,4 @@
-name: Build GariGo APK
+name: Validate GariGo
 on:
   workflow_dispatch:
   push:
@@ -81,11 +81,5 @@ jobs:
         run: npx firebase-tools emulators:exec --project demo-garigo --only firestore "npm test"
       - name: Run Flutter widget tests
         run: flutter test
-      - name: Build release APK
-        run: flutter build apk --release
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: GariGo-Android-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 14
+      # Release APK is intentionally disabled during development.
+      # Re-enable the release build only after all features and live tests pass.

@@ -61,6 +61,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   final tripTo = TextEditingController();
   final tripDate = TextEditingController();
   final tripPhone = TextEditingController();
+  final seats = TextEditingController(text: '4');
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool driverMode = false;
@@ -313,7 +314,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   @override
   void dispose() {
     from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); vehicle.dispose();
-    tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripPhone.dispose(); super.dispose();
+    tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripPhone.dispose(); seats.dispose(); super.dispose();
   }
 
   void message(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
@@ -350,10 +351,10 @@ class _GariGoHomeState extends State<GariGoHome> {
     try {
       await repository.publishTrip(
         from: tripFrom.text, to: tripTo.text, date: tripDate.text,
-        vehicleType: vehicle.text, availableSeats: 4, emptyReturn: emptyReturnOnly,
+        vehicleType: vehicle.text, availableSeats: int.parse(seats.text.trim()), emptyReturn: emptyReturnOnly,
       );
       if (!mounted) return;
-      setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); emptyReturnOnly = true; });
+      setState(() { tab = 1; tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripPhone.clear(); vehicle.clear(); seats.text = '4'; emptyReturnOnly = true; });
       message('আপনার গাড়ির পোস্ট অনলাইনে প্রকাশ হয়েছে।');
     } catch (e) { message('পোস্ট করা যায়নি: $e'); }
   }
@@ -547,6 +548,7 @@ class _GariGoHomeState extends State<GariGoHome> {
     const SizedBox(height: 10), TextField(controller: tripTo, decoration: const InputDecoration(labelText: 'কোথায় যাবেন', border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: tripDate, readOnly: true, onTap: () => pickDate(tripDate), decoration: const InputDecoration(labelText: 'যাত্রার তারিখ', prefixIcon: Icon(Icons.calendar_month), border: OutlineInputBorder())),
     const SizedBox(height: 10), TextField(controller: vehicle, decoration: const InputDecoration(labelText: 'গাড়ির ধরন (যেমন: হাইএস)', border: OutlineInputBorder())),
+    const SizedBox(height: 10), TextField(controller: seats, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'খালি আসন সংখ্যা (১–২০)', border: OutlineInputBorder())),
     const SizedBox(height: 10), CheckboxListTile(contentPadding: EdgeInsets.zero, value: emptyReturnOnly, onChanged: (v) => setState(() => emptyReturnOnly = v ?? false), title: const Text('খালি ফেরত গাড়ি হিসেবে দেখান'), controlAffinity: ListTileControlAffinity.leading),
     const SizedBox(height: 14), FilledButton.icon(onPressed: postTrip, icon: const Icon(Icons.publish), label: const Text('পোস্ট প্রকাশ করুন')),
     const SizedBox(height: 8), const Text('পোস্ট প্রকাশের জন্য OTP লগইন এবং Firestore সংযোগ প্রয়োজন।', style: TextStyle(fontSize: 12, color: Colors.black54)),

@@ -16,6 +16,18 @@ class GariGoRepository {
     return user.uid;
   }
 
+  Stream<List<Map<String, dynamic>>> watchMyTrips() => _db
+      .collection('trips')
+      .where('driverId', isEqualTo: uid)
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((s) => s.docs.map((d) => {'id': d.id, ...d.data()}).toList());
+
+  Future<void> cancelTrip(String tripId) => _db.collection('trips').doc(tripId).update({
+        'status': 'cancelled',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
   Stream<List<Map<String, dynamic>>> watchAvailableTrips() => _db
       .collection('trips')
       .where('status', isEqualTo: 'active')

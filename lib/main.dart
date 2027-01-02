@@ -76,6 +76,8 @@ class _GariGoHomeState extends State<GariGoHome> {
   final tripNotes = TextEditingController();
   File? selectedVehicleImage;
   bool uploadingTrip = false;
+  String? editingTripId;
+  String? editingPhotoUrl;
   String vehicleType = 'সব গাড়ি';
   bool searchApplied = false;
   bool showSearchForm = false;
@@ -424,34 +426,38 @@ class _GariGoHomeState extends State<GariGoHome> {
         photoUrl = await upload.ref.getDownloadURL();
       }
       await repository.saveProfile(name: name.text, phone: tripPhone.text.trim());
-      await repository.publishTrip(
-        from: tripFrom.text,
-        to: tripTo.text,
-        date: tripDate.text,
-        vehicleType: vehicle.text,
-        availableSeats: seatCount,
-        emptyReturn: true,
-        driverName: name.text.trim(),
-        driverPhone: tripPhone.text.trim(),
-        photoUrl: photoUrl,
-        availabilityTime: tripTime.text.trim(),
-        price: fare,
-        notes: tripNotes.text.trim(),
-      );
+      final details = {
+        'from': tripFrom.text.trim(), 'to': tripTo.text.trim(),
+        'date': tripDate.text.trim(), 'availabilityTime': tripTime.text.trim(),
+        'vehicleType': vehicle.text.trim(), 'availableSeats': seatCount,
+        'emptyReturn': true, 'driverName': name.text.trim(),
+        'driverPhone': tripPhone.text.trim(), 'price': fare,
+        'notes': tripNotes.text.trim(),
+        if (photoUrl != null) 'photoUrl': photoUrl,
+      };
+      if (editingTripId != null) {
+        await repository.updateTrip(editingTripId!, details);
+      } else {
+        await repository.publishTrip(
+          from: tripFrom.text, to: tripTo.text, date: tripDate.text,
+          vehicleType: vehicle.text, availableSeats: seatCount,
+          emptyReturn: true, driverName: name.text.trim(),
+          driverPhone: tripPhone.text.trim(), photoUrl: photoUrl,
+          availabilityTime: tripTime.text.trim(), price: fare,
+          notes: tripNotes.text.trim(),
+        );
+      }
       if (!mounted) return;
       setState(() {
         tab = 0;
         showAllTrips = true;
         tripFrom.clear();
         tripTo.clear();
-        tripDate.clear();
-        tripTime.clear();
-        tripPhone.clear();
-        tripSeats.text = '4';
-        tripPrice.clear();
-        tripNotes.clear();
-        vehicle.clear();
-        selectedVehicleImage = null;
+        editingTripId = null;
+        editingPhotoUrl = null;
+        tripDate.clear(); tripTime.clear(); tripPhone.clear();
+        tripSeats.text = '4'; tripPrice.clear(); tripNotes.clear();
+        vehicle.clear(); selectedVehicleImage = null;
       });
       message('গাড়ির তথ্য খালি গাড়ির তালিকায় প্রকাশ হয়েছে।');
     } catch (e) {
@@ -824,7 +830,10 @@ class _GariGoHomeState extends State<GariGoHome> {
         return Column(children: ownTrips.where((t) => t['status'] == 'active').map((t) => Card(child: ListTile(
           title: Text('${t['from'] ?? ''} → ${t['to'] ?? ''}'),
           subtitle: Text('${t['vehicleType'] ?? ''} • খালি আসন: ${t['availableSeats'] ?? 0}'),
-          trailing: IconButton(tooltip: 'পোস্ট বন্ধ করুন', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _cancelOnlineTrip(t['id'])),
+          trailing: Wrap(spacing: 0, children: [
+            IconButton(tooltip: 'সম্পাদনা', icon: const Icon(Icons.edit_outlined, color: green), onPressed: () => _editOnlineTrip(t)),
+            IconButton(tooltip: 'পোস্ট বন্ধ করুন', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _cancelOnlineTrip(t['id'])),
+          ]),
         ))).toList());
       },
     ),
@@ -877,6 +886,35 @@ class _GariGoHomeState extends State<GariGoHome> {
     description.dispose();
   }
 
+  void _editOnlineTrip(Map<String, dynamic> trip) {
+    setState(() {
+      editingTripId = (trip['id'] ?? '').toString();
+      editingPhotoUrl = (trip['photoUrl'] ?? '').toString();
+      name.text = (trip['driverName'] ?? name.text).toString();
+      tripPhone.text = (trip['driverPhone'] ?? '').toString();
+      tripFrom.text = (trip['from'] ?? '').toString();
+      tripTo.text = (trip['to'] ?? '').toString();
+      tripDate.text = (trip['date'] ?? '').toString();
+      tripTime.text = (trip['availabilityTime'] ?? '').toString();
+      tripSeats.text = (trip['availableSeats'] ?? 4).toString();
+      tripPrice.text = (trip['price'] ?? '').toString();
+      tripNotes.text = (trip['notes'] ?? '').toString();
+      vehicle.text = (trip['vehicleType'] ?? '').toString();
+      selectedVehicleImage = null;
+      tab = 3;
+    });
+  }
+
+  void _clearTripForm() {
+    setState(() {
+      editingTripId = null;
+      editingPhotoUrl = null;
+      tripFrom.clear(); tripTo.clear(); tripDate.clear(); tripTime.clear();
+      tripPhone.clear(); tripSeats.text = '4'; tripPrice.clear(); tripNotes.clear();
+      vehicle.clear(); selectedVehicleImage = null;
+    });
+  }
+
   Future<void> _cancelOnlineTrip(String id) async {
     try { await repository.cancelTrip(id); if (mounted) message('গাড়ির পোস্ট বন্ধ করা হয়েছে।'); }
     catch (e) { if (mounted) message('পোস্ট বন্ধ করা যায়নি: $e'); }
@@ -892,7 +930,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   Widget postPage() => ListView(
     padding: const EdgeInsets.all(18),
     children: [
-      const Text('গাড়ি যোগ করুন', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF173B28))),
+      Text(editingTripId == null ? 'গাড়ি যোগ করুন' : 'গাড়ির তথ্য সম্পাদনা', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF173B28))),
       const SizedBox(height: 6),
       const Text('আপনার খালি গাড়ির তথ্য দিন। প্রকাশ করলে খালি গাড়ির তালিকায় দেখা যাবে।', style: TextStyle(color: Colors.black54)),
       const SizedBox(height: 20),
@@ -995,9 +1033,10 @@ class _GariGoHomeState extends State<GariGoHome> {
         icon: uploadingTrip
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
             : const Icon(Icons.publish),
-        label: Text(uploadingTrip ? 'প্রকাশ হচ্ছে...' : 'গাড়ি যোগ করুন'),
+        label: Text(uploadingTrip ? 'সংরক্ষণ হচ্ছে...' : editingTripId == null ? 'গাড়ি যোগ করুন' : 'পরিবর্তন সংরক্ষণ'),
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
       ),
+      if (editingTripId != null) TextButton(onPressed: uploadingTrip ? null : _clearTripForm, child: const Text('সম্পাদনা বাতিল করুন')),
       const SizedBox(height: 8),
       const Text('তথ্য প্রকাশের পর অন্য ব্যবহারকারীরা খালি গাড়ির তালিকায় দেখতে পারবেন।', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
     ],

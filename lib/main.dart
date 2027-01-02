@@ -614,12 +614,18 @@ class _GariGoHomeState extends State<GariGoHome> {
         final liveTrips = snapshot.data ?? [];
         final matches = liveTrips.map((m) => Trip(
           id: m['id'] ?? '', driverId: m['driverId'] ?? '',
-          from: m['from'] ?? '', to: m['to'] ?? '', date: m['date'] ?? '',
-          vehicle: m['vehicleType'] ?? '', phone: '', driver: 'GariGo চালক',
-          emptyReturn: m['emptyReturn'] == true, seats: (m['availableSeats'] as num?)?.toInt() ?? 0,
+          from: (m['from'] ?? '').toString(), to: (m['to'] ?? '').toString(),
+          date: (m['date'] ?? '').toString(),
+          vehicle: (m['vehicleType'] ?? m['vehicle'] ?? '').toString(),
+          phone: (m['driverPhone'] ?? m['phone'] ?? '').toString(),
+          driver: (m['driverName'] ?? m['driver'] ?? 'GariGo চালক').toString(),
+          emptyReturn: m['emptyReturn'] == true,
+          seats: (m['availableSeats'] as num?)?.toInt() ?? 0,
         )).where((t) {
-          final routeOk = !searchApplied || ((qFrom.isEmpty || t.from.toLowerCase().contains(qFrom)) && (qTo.isEmpty || t.to.toLowerCase().contains(qTo)));
-          final dateOk = !searchApplied || qDate.isEmpty || t.date == qDate;
+          final routeOk = !searchApplied ||
+              ((qFrom.isEmpty || t.from.toLowerCase().contains(qFrom)) &&
+               (qTo.isEmpty || t.to.toLowerCase().contains(qTo)));
+          final dateOk = !searchApplied || qDate.isEmpty || t.date.trim() == qDate;
           final typeOk = vehicleType == 'সব গাড়ি' || t.vehicle == vehicleType;
           return routeOk && dateOk && typeOk && t.seats > 0;
         }).toList();
@@ -635,7 +641,7 @@ class _GariGoHomeState extends State<GariGoHome> {
             ListTile(
               leading: const CircleAvatar(backgroundColor: green, child: Icon(Icons.local_taxi, color: Colors.white)),
               title: Text('${t.from} → ${t.to}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}\nখালি আসন: ${t.seats}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
+              subtitle: Text('${t.vehicle} • ${t.date}\nচালক: ${t.driver}${t.phone.isNotEmpty ? '\\nযোগাযোগ: ${t.phone}' : ''}\nখালি আসন: ${t.seats}\n${t.emptyReturn ? 'খালি ফেরত গাড়ি' : 'যাত্রীসহ ট্রিপ'}'),
               isThreeLine: true,
               trailing: IconButton(tooltip: 'বুকিং অনুরোধ', icon: const Icon(Icons.bookmark_add_outlined, color: green), onPressed: () => requestBooking(t)),
             ),

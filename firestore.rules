@@ -54,7 +54,7 @@ service cloud.firestore {
         && request.resource.data.availableSeats <= 20
         && request.resource.data.keys().hasOnly([
           'driverId', 'driverName', 'driverPhone', 'photoUrl', 'from', 'to', 'date', 'vehicleType',
-          'availableSeats', 'emptyReturn', 'price', 'notes', 'status',
+          'availableSeats', 'emptyReturn', 'availabilityTime', 'price', 'notes', 'status',
           'createdAt', 'updatedAt'
         ]);
 

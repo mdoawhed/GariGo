@@ -166,6 +166,42 @@ class GariGoRepository {
           .orderBy('createdAt', descending: true).snapshots()
           .map((s) => s.docs.map((d) => {'id': d.id, ...d.data()}).toList());
 
+  Stream<List<Map<String, dynamic>>> watchPendingVerifications() => _db
+      .collection('driver_verifications')
+      .where('status', isEqualTo: 'pending')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((s) => s.docs.map((d) => {'id': d.id, ...d.data()}).toList());
+
+  Stream<List<Map<String, dynamic>>> watchOpenComplaints() => _db
+      .collection('complaints')
+      .where('status', isEqualTo: 'open')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((s) => s.docs.map((d) => {'id': d.id, ...d.data()}).toList());
+
+  Future<void> setDriverVerificationStatus(String driverUid, String status) {
+    if (!['approved', 'rejected'].contains(status)) {
+      throw ArgumentError.value(status, 'status');
+    }
+    return _db.collection('driver_verifications').doc(driverUid).update({
+      'status': status,
+      'reviewedAt': FieldValue.serverTimestamp(),
+      'reviewedBy': uid,
+    });
+  }
+
+  Future<void> setComplaintStatus(String complaintId, String status) {
+    if (!['reviewed', 'resolved', 'dismissed'].contains(status)) {
+      throw ArgumentError.value(status, 'status');
+    }
+    return _db.collection('complaints').doc(complaintId).update({
+      'status': status,
+      'reviewedAt': FieldValue.serverTimestamp(),
+      'reviewedBy': uid,
+    });
+  }
+
   Future<void> submitComplaint({
     required String category,
     required String description,

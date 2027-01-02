@@ -39,7 +39,7 @@ jobs:
               pos = settings_text.find(marker)
               if pos < 0:
                   raise SystemExit('Settings plugins block not found')
-              statement = ('\\n    id("com.google.gms.google-services") version "4.4.2" apply false' if kotlin else '\\n    id "com.google.gms.google-services" version "4.4.2" apply false')
+              statement = ('\n    id("com.google.gms.google-services") version "4.4.2" apply false' if kotlin else '\n    id "com.google.gms.google-services" version "4.4.2" apply false')
               settings_text = settings_text[:pos + len(marker)] + statement + settings_text[pos + len(marker):]
               settings.write_text(settings_text)
           app_text = app.read_text()
@@ -48,7 +48,7 @@ jobs:
               pos = app_text.find(marker)
               if pos < 0:
                   raise SystemExit('App plugins block not found')
-              statement = ('\\n    id("com.google.gms.google-services")' if app.name.endswith('.kts') else '\\n    id "com.google.gms.google-services"')
+              statement = ('\n    id("com.google.gms.google-services")' if app.name.endswith('.kts') else '\n    id "com.google.gms.google-services"')
               app_text = app_text[:pos + len(marker)] + statement + app_text[pos + len(marker):]
               app.write_text(app_text)
           PY

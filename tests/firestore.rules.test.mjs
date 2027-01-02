@@ -6,7 +6,7 @@ import {
   assertSucceeds,
   assertFails
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 
 const projectId = "demo-garigo";
 let env;
@@ -78,5 +78,5 @@ test("a driver cannot read another driver's verification record", async () => {
     });
   });
   const db = env.authenticatedContext("driver-1").firestore();
-  await assertFails(deleteDoc(doc(db, "driver_verifications/driver-2")));
+  await assertFails(getDoc(doc(db, "driver_verifications/driver-2")));
 });

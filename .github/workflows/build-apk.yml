@@ -88,7 +88,7 @@ jobs:
         if: contains(github.event.head_commit.message, '[otp-test-apk]')
         uses: actions/upload-artifact@v4
         with:
-          name: GariGo-OTP-Test-APK
+          name: GariGo-UI-Update-APK
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
       # Final release APK remains disabled until all planned features and live tests pass.

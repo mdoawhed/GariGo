@@ -69,8 +69,11 @@ class _GariGoHomeState extends State<GariGoHome> {
   final tripFrom = TextEditingController();
   final tripTo = TextEditingController();
   final tripDate = TextEditingController();
+  final tripTime = TextEditingController();
   final tripPhone = TextEditingController();
-  final seats = TextEditingController(text: '4');
+  final tripSeats = TextEditingController(text: '4');
+  final tripPrice = TextEditingController();
+  final tripNotes = TextEditingController();
   File? selectedVehicleImage;
   bool uploadingTrip = false;
   String vehicleType = 'সব গাড়ি';
@@ -335,7 +338,7 @@ class _GariGoHomeState extends State<GariGoHome> {
   @override
   void dispose() {
     from.dispose(); to.dispose(); date.dispose(); name.dispose(); phone.dispose(); vehicle.dispose();
-    tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripPhone.dispose(); seats.dispose(); super.dispose();
+    tripFrom.dispose(); tripTo.dispose(); tripDate.dispose(); tripTime.dispose(); tripPhone.dispose(); tripSeats.dispose(); tripPrice.dispose(); tripNotes.dispose(); super.dispose();
   }
 
   void message(String value) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
@@ -343,6 +346,11 @@ class _GariGoHomeState extends State<GariGoHome> {
     final now = DateTime.now();
     final picked = await showDatePicker(context: context, initialDate: now, firstDate: now, lastDate: now.add(const Duration(days: 365)), helpText: 'যাত্রার তারিখ নির্বাচন করুন');
     if (picked != null) controller.text = '${picked.day}/${picked.month}/${picked.year}';
+  }
+
+  Future<void> pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: TimeOfDay.now(), helpText: 'গাড়ি খালি হওয়ার সময় নির্বাচন করুন');
+    if (picked != null) tripTime.text = picked.format(context);
   }
 
   Future<void> requestBooking(Trip trip) async {
@@ -385,11 +393,20 @@ class _GariGoHomeState extends State<GariGoHome> {
   }
 
   Future<void> postTrip() async {
-    if (!online) { message('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'); return; }
+    if (!online) {
+      message(firebaseStartupError == null ? 'Firebase অ্যাকাউন্ট তৈরি হয়নি। অ্যাপটি বন্ধ করে আবার খুলুন।' : 'Firebase চালু হয়নি: $firebaseStartupError');
+      return;
+    }
+    final seatCount = int.tryParse(tripSeats.text.trim());
+    final fareText = tripPrice.text.trim();
+    final fare = fareText.isEmpty ? null : int.tryParse(fareText);
     if (name.text.trim().isEmpty || !_validBangladeshPhone(tripPhone.text) ||
         tripFrom.text.trim().isEmpty || tripTo.text.trim().isEmpty ||
-        vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty) {
-      message('চালকের নাম, সঠিক ১১ সংখ্যার মোবাইল নম্বর, রুট, তারিখ ও গাড়ির মডেল পূরণ করুন।');
+        tripFrom.text.trim().toLowerCase() == tripTo.text.trim().toLowerCase() ||
+        vehicle.text.trim().isEmpty || tripDate.text.trim().isEmpty ||
+        tripTime.text.trim().isEmpty || seatCount == null || seatCount < 1 || seatCount > 20 ||
+        (fareText.isNotEmpty && (fare == null || fare < 0))) {
+      message('নাম, সঠিক মোবাইল, ভিন্ন দুটি স্থান, তারিখ, সময়, গাড়ির মডেল এবং ১–২০ আসন দিন। ভাড়া দিলে শুধু সংখ্যা লিখুন।');
       return;
     }
     setState(() => uploadingTrip = true);
@@ -412,11 +429,14 @@ class _GariGoHomeState extends State<GariGoHome> {
         to: tripTo.text,
         date: tripDate.text,
         vehicleType: vehicle.text,
-        availableSeats: 4,
+        availableSeats: seatCount,
         emptyReturn: true,
         driverName: name.text.trim(),
         driverPhone: tripPhone.text.trim(),
         photoUrl: photoUrl,
+        availabilityTime: tripTime.text.trim(),
+        price: fare,
+        notes: tripNotes.text.trim(),
       );
       if (!mounted) return;
       setState(() {
@@ -425,7 +445,11 @@ class _GariGoHomeState extends State<GariGoHome> {
         tripFrom.clear();
         tripTo.clear();
         tripDate.clear();
+        tripTime.clear();
         tripPhone.clear();
+        tripSeats.text = '4';
+        tripPrice.clear();
+        tripNotes.clear();
         vehicle.clear();
         selectedVehicleImage = null;
       });
@@ -591,8 +615,10 @@ class _GariGoHomeState extends State<GariGoHome> {
                 _detailLine(Icons.directions_car_filled, 'গাড়ি', (m['vehicleType'] ?? 'উল্লেখ নেই').toString()),
                 _detailLine(Icons.person_outline, 'চালক', driverName),
                 _detailLine(Icons.phone_outlined, 'মোবাইল নম্বর', driverPhone.isEmpty ? 'নম্বর পাওয়া যায়নি' : driverPhone),
-                _detailLine(Icons.calendar_month, 'যাত্রার সময়', (m['date'] ?? 'উল্লেখ নেই').toString()),
+                _detailLine(Icons.calendar_month, 'তারিখ', (m['date'] ?? 'উল্লেখ নেই').toString()),
+                _detailLine(Icons.access_time, 'খালি হওয়ার সময়', (m['availabilityTime'] ?? 'সময় দেওয়া হয়নি').toString()),
                 _detailLine(Icons.event_seat_outlined, 'খালি আসন', (m['availableSeats'] ?? 0).toString()),
+                if (m['price'] != null) _detailLine(Icons.payments_outlined, 'আনুমানিক ভাড়া', '৳${m['price']}'),
                 _detailLine(Icons.info_outline, 'ধরন', m['emptyReturn'] == true ? 'খালি ফেরত গাড়ি' : 'সাধারণ ট্রিপ'),
                 if ((m['notes'] ?? '').toString().isNotEmpty) _detailLine(Icons.notes, 'অতিরিক্ত তথ্য', m['notes'].toString()),
                 Align(
@@ -910,6 +936,14 @@ class _GariGoHomeState extends State<GariGoHome> {
           border: OutlineInputBorder(),
         ),
       ),
+      const SizedBox(height: 13),
+      TextField(controller: tripTime, readOnly: true, onTap: pickTime, decoration: const InputDecoration(labelText: 'কখন গাড়ি খালি হবে', hintText: 'সময় নির্বাচন করুন', prefixIcon: Icon(Icons.access_time), border: OutlineInputBorder())),
+      const SizedBox(height: 13),
+      _formField(controller: tripSeats, label: 'কয়টি আসন খালি আছে', hint: '১ থেকে ২০', icon: Icons.event_seat_outlined, keyboardType: TextInputType.number),
+      const SizedBox(height: 13),
+      _formField(controller: tripPrice, label: 'আনুমানিক ভাড়া (ঐচ্ছিক)', hint: 'টাকায়, যেমন ২৫০০', icon: Icons.payments_outlined, keyboardType: TextInputType.number),
+      const SizedBox(height: 13),
+      _formField(controller: tripNotes, label: 'অতিরিক্ত তথ্য (ঐচ্ছিক)', hint: 'যেমন: লাগেজ নেওয়া যাবে', icon: Icons.notes),
       const SizedBox(height: 13),
       _formField(
         controller: vehicle,

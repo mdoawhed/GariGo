@@ -588,16 +588,38 @@ class _GariGoHomeState extends State<GariGoHome> {
                 if ((m['notes'] ?? '').toString().isNotEmpty) _detailLine(Icons.notes, 'অতিরিক্ত তথ্য', m['notes'].toString()),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => requestBooking(Trip(
-                      id: (m['id'] ?? '').toString(), driverId: (m['driverId'] ?? '').toString(),
-                      from: (m['from'] ?? '').toString(), to: (m['to'] ?? '').toString(),
-                      date: (m['date'] ?? '').toString(), vehicle: (m['vehicleType'] ?? '').toString(),
-                      phone: driverPhone, driver: driverName,
-                      emptyReturn: m['emptyReturn'] == true,
-                      seats: (m['availableSeats'] as num?)?.toInt() ?? 0,
-                    )),
-                    icon: const Icon(Icons.bookmark_add_outlined), label: const Text('বুকিং অনুরোধ'),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: driverPhone.trim().isEmpty ? null : () async {
+                          final uri = Uri(scheme: 'tel', path: driverPhone.trim());
+                          try {
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(uri);
+                            } else if (mounted) {
+                              message('ফোনের কল অপশন খোলা যায়নি।');
+                            }
+                          } catch (_) {
+                            if (mounted) message('ফোনের কল অপশন খোলা যায়নি।');
+                          }
+                        },
+                        icon: const Icon(Icons.call),
+                        label: const Text('যোগাযোগ করুন'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => requestBooking(Trip(
+                          id: (m['id'] ?? '').toString(), driverId: (m['driverId'] ?? '').toString(),
+                          from: (m['from'] ?? '').toString(), to: (m['to'] ?? '').toString(),
+                          date: (m['date'] ?? '').toString(), vehicle: (m['vehicleType'] ?? '').toString(),
+                          phone: driverPhone, driver: driverName,
+                          emptyReturn: m['emptyReturn'] == true,
+                          seats: (m['availableSeats'] as num?)?.toInt() ?? 0,
+                        )),
+                        icon: const Icon(Icons.bookmark_add_outlined), label: const Text('বুকিং অনুরোধ'),
+                      ),
+                    ],
                   ),
                 ),
               ]),

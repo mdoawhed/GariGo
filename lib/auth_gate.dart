@@ -58,7 +58,7 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
   String _message = 'বাংলাদেশি মোবাইল নম্বর দিয়ে শুরু করুন।';
 
   String? _normalizedPhone(String input) {
-    var value = input.replaceAll(RegExp(r'[\\s-]'), '');
+    var value = input.replaceAll(RegExp(r'[\s-]'), '');
     if (value.startsWith('+880')) value = '0${value.substring(4)}';
     if (value.startsWith('880')) value = '0${value.substring(3)}';
     if (!RegExp(r'^01[3-9][0-9]{8}$').hasMatch(value)) return null;

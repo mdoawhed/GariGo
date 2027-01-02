@@ -558,6 +558,18 @@ class _GariGoHomeState extends State<GariGoHome> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if ((m['photoUrl'] ?? '').toString().isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      m['photoUrl'].toString(),
+                      width: double.infinity,
+                      height: 175,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                if ((m['photoUrl'] ?? '').toString().isNotEmpty) const SizedBox(height: 10),
                 Row(children: [
                   const CircleAvatar(backgroundColor: Color(0xFFE8F5EC), child: Icon(Icons.directions_car, color: green)),
                   const SizedBox(width: 10),

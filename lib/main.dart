@@ -231,7 +231,9 @@ class _GariGoHomeState extends State<GariGoHome> {
     } catch (e) { if (mounted) message('অভিযোগ আপডেট হয়নি: $e'); }
   }
 
-  Widget _adminPanel() => FutureBuilder<IdTokenResult>(
+  Widget _adminPanel() {
+    if (!online) return const SizedBox.shrink();
+    return FutureBuilder<IdTokenResult>(
     future: FirebaseAuth.instance.currentUser?.getIdTokenResult(true),
     builder: (context, tokenSnapshot) {
       final isAdmin = tokenSnapshot.data?.claims?['admin'] == true;
@@ -279,8 +281,8 @@ class _GariGoHomeState extends State<GariGoHome> {
         ),
       ]);
     },
-  );
-
+      );
+  }
   bool _validBangladeshPhone(String value) {
     final number = value.trim();
     if (number.length != 11 || !number.startsWith('01')) return false;
@@ -592,7 +594,9 @@ class _GariGoHomeState extends State<GariGoHome> {
         },
       ),
     ])),
-    const SizedBox(height: 18), const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo demo 1.6')),
+    const SizedBox(height: 18),
+    if (online) ListTile(leading: const Icon(Icons.logout), title: const Text('লগআউট'), onTap: () async { await FirebaseAuth.instance.signOut(); }),
+    const ListTile(leading: Icon(Icons.info_outline), title: Text('অ্যাপ সংস্করণ'), subtitle: Text('GariGo • পরীক্ষামূলক সংস্করণ')),
     const Text('OTP লগইন, স্থায়ী প্রোফাইল, অনলাইন বুকিং, লাইভ লোকেশন ও অ্যাডমিন প্যানেল পরবর্তী ধাপে যুক্ত হবে।', style: TextStyle(fontSize: 12, color: Colors.black54)),
   ]);
 }

@@ -16,6 +16,8 @@ Last updated: 2 January 2027
 - Flutter app and Firebase phone-auth gate.
 - Firestore repository methods for trip publishing/discovery, booking lifecycle, driver verification, ratings and complaints.
 - Main UI connected to Firestore for trip listing, trip publishing, booking requests and booking status.
+- Drivers can view and cancel their own active trip posts; available seats are displayed and full trips are hidden from passenger search.
+- Booking acceptance uses a Firestore transaction to decrement seat capacity atomically; rules require the seat decrement in the same transaction.
 - Driver verification form submits to Firestore.
 - Completed passengers can submit a driver rating across behavior, safety and traffic-rule compliance.
 - Admin interface is gated by Firebase custom claim `admin: true`; it can approve/reject driver verification applications and moderate complaints.
@@ -31,7 +33,7 @@ Last updated: 2 January 2027
 - The owner admin claim must be provisioned after the owner's Firebase Auth UID is known. Never put service-account credentials in GitHub or chat.
 - Push notifications, trip seat-capacity transactions, server-side abuse/rate controls, driver contact privacy, and full account deletion/privacy lifecycle remain to be completed.
 - Driver verification is an admin review workflow; it is not an automatic government license validation.
-- The current trip form still needs final input refinements for seat count, price, and explicit empty-return choice.
+- Trip form now supports seat count and an explicit empty-return choice; optional fare entry and trip messaging remain future refinements.
 - bKash integration is intentionally postponed.
 
 ## Trusted owner admin provisioning

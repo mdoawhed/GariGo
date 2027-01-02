@@ -38,7 +38,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('খালি গাড়ির তালিকা'), findsOneWidget);
-    expect(find.text('সব গাড়ির তালিকা দেখতে OTP লগইন করুন।'), findsOneWidget);
+    expect(find.text('অনলাইন সংযোগ পাওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'), findsOneWidget);
   });
 
   testWidgets('Driver posting option opens the trip posting screen', (tester) async {
